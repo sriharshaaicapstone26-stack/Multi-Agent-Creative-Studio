@@ -116,3 +116,17 @@ Desktop.ini
 *.bak
 *.swp
 .cache/
+
+# ---- Capstone additions ----
+# Any env file except the example (covers workshop/starter/.env too)
+**/.env
+**/.env.*
+!**/.env.example
+# GCP service-account / ADC key files: we use ADC only, never commit keys
+*-key.json
+application_default_credentials.json
+*.p12
+# uv / tooling caches
+.uv-cache/
+.ruff_cache/
+.mypy_cache/
