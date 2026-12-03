@@ -48,12 +48,22 @@ def main() -> None:
     print(f"project={project} location={location}")
 
     t0 = time.perf_counter()
+    # Gemini 3 models "think" before answering, and thinking tokens count against
+    # max_output_tokens. A tiny cap (e.g. 16) is eaten by thinking and resp.text
+    # comes back None. Leave headroom, and treat empty text as a failure.
     resp = client.models.generate_content(
         model=text_model,
         contents="Reply with exactly: OK",
-        config=types.GenerateContentConfig(max_output_tokens=16, temperature=0),
+        config=types.GenerateContentConfig(max_output_tokens=1024, temperature=0),
     )
-    print(f"PASS text  {text_model}: {resp.text!r} ({time.perf_counter() - t0:.1f}s)")
+    finish = resp.candidates[0].finish_reason if resp.candidates else None
+    usage = resp.usage_metadata
+    thoughts = getattr(usage, "thoughts_token_count", None) if usage else None
+    if not (resp.text or "").strip():
+        sys.exit(f"FAIL text  {text_model}: empty reply (finish_reason={finish}, "
+                 f"thinking_tokens={thoughts})")
+    print(f"PASS text  {text_model}: {resp.text.strip()!r} (finish_reason={finish}, "
+          f"thinking_tokens={thoughts}, {time.perf_counter() - t0:.1f}s)")
 
     if not args.image:
         print("SKIP image (pass --image to test; costs a few cents)")

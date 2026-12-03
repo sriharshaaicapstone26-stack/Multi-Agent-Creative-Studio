@@ -131,3 +131,6 @@ application_default_credentials.json
 .ruff_cache/
 .mypy_cache/
 smoke_image.png
+
+# ADK dev UI local sessions/artifacts
+.adk/
