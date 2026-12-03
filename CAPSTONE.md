@@ -86,3 +86,24 @@ Code lives at the repo root (moved from `workshop/starter/` in P0; upstream docs
 
 - Revision cap: **2 rounds, then stop unapproved.** At the cap the orchestrator returns research, copy, images and the last review marked NOT APPROVED and does **not** call the Project Manager.
 - Repo layout: **starter promoted to repo root** (`agents/`, `deploy/` top-level).
+
+## P0 status (2026-12-03)
+
+Verified on the developer laptop (Linux):
+- [x] gcloud account `sriharsha.aicapstone26@gmail.com`, project `creative-studio-aicap-26` (number 695040358486), ADC resolves
+- [x] `uv sync` clean on Python 3.12; `uv run adk web agents` starts
+- [x] `gemini-3-flash-preview` reachable on `global` via ADC (`scripts/smoke_models.py`: OK, 46 thinking tokens)
+- [ ] `gemini-3.1-flash-image` smoke (`--image`): deferred to P3 (costs money)
+- [ ] Images bucket `creative-studio-aicap-26-campaign-images` (us-central1): create in P3
+
+Lessons:
+- Gemini 3 thinking tokens count against `max_output_tokens`. Too small a cap returns `text=None` with no error. Size every agent's cap with headroom.
+- Since 2026-11-16 the trial credit does not pay for Gemini on Vertex AI: model calls bill to the card. Infra (Cloud Run, GCS, Build, AR, Secret Manager) stays on credit.
+
+## Next session: start here
+
+1. Branch `p0-foundations`. Remotes: `origin` = this fork, `upstream` = ANI-IN.
+2. Phase 1: Brand Strategist TODOs (`agents/brand_strategist/agent.py`): research-only instruction, `google_search`, four labelled sections, current year injected at runtime (not hardcoded).
+3. Replace the `GEMINI_MODEL` → `gemini-2.5-flash` fallbacks with a fail-fast config check (gap 3).
+4. P3 cost control: `DESIGNER_IMAGE_MODE=placeholder` uploads a cheap generated PNG to GCS and returns a real `gcs_uri`; `real` calls the image model. Use real only for Designer verification and the demo.
+5. Later: update the claude.ai design doc (credit text + real env var names), merge P0 to `main` once the user OKs.
