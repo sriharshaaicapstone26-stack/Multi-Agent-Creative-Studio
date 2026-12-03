@@ -130,3 +130,4 @@ application_default_credentials.json
 .uv-cache/
 .ruff_cache/
 .mypy_cache/
+smoke_image.png
