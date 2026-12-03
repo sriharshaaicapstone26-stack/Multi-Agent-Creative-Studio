@@ -4,7 +4,7 @@ Working checklist: every graded requirement, where it lives in the code, and how
 Source: the capstone rubric, problem statement and milestones/FAQ (course material, not committed).
 Status: `[ ]` todo · `[~]` in progress · `[x]` verified (with evidence link or note).
 
-Code lives in `workshop/starter/` (paths below are relative to it).
+Code lives at the repo root (moved from `workshop/starter/` in P0; upstream docs in `workshop/` still use the old paths).
 
 ## 1. Orchestration (20%) — `agents/creative_director/`
 
@@ -24,7 +24,7 @@ Code lives in `workshop/starter/` (paths below are relative to it).
 - [ ] No images → VISUALS `NOT_REVIEWED`, counted as approved
 - [ ] Orchestrator parses the verdict programmatically, fail-closed (unparseable → NEEDS_REVISION, never silently APPROVED)
 - [ ] Owner-aware re-run: posts → Copywriter, visuals → Designer, both → Copywriter then Designer; then re-review
-- [ ] Revision cap (see "Decisions" below) so cost is bounded
+- [ ] Revision cap: 2 rounds, then return NOT APPROVED without calling the PM
 - [ ] Verified: known-good sample → APPROVED, known-bad → NEEDS_REVISION, loop fires ≥1× in a full run
 
 ## 3. A2A (15%)
@@ -84,5 +84,5 @@ Code lives in `workshop/starter/` (paths below are relative to it).
 
 ## Decisions
 
-- Revision cap: _pending_ (see chat).
-- Repo layout for submission: _pending_ (keep `workshop/starter/` vs promote to repo root).
+- Revision cap: **2 rounds, then stop unapproved.** At the cap the orchestrator returns research, copy, images and the last review marked NOT APPROVED and does **not** call the Project Manager.
+- Repo layout: **starter promoted to repo root** (`agents/`, `deploy/` top-level).

@@ -4,7 +4,7 @@ Why: the starter pins preview models (gemini-3-flash-preview, gemini-3.1-flash-i
 Preview availability varies by project and location, and we'd rather find out with
 two tiny calls now than halfway through building the Designer.
 
-Usage (from workshop/starter, after `gcloud auth application-default login`):
+Usage (from the repo root, after `gcloud auth application-default login`):
     uv run python scripts/smoke_models.py            # text only (~free)
     uv run python scripts/smoke_models.py --image    # also one image (a few cents, billed to card)
 
