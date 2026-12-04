@@ -134,3 +134,6 @@ smoke_image.png
 
 # ADK dev UI local sessions/artifacts
 .adk/
+
+# Local verification outputs (may contain model text; review before committing)
+verification/

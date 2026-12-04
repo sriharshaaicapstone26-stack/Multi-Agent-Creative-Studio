@@ -205,7 +205,10 @@ async def deploy_single_agent(
     # Build environment variables
     # GOOGLE_CLOUD_LOCATION controls model routing - may be "global" for preview
     # models. Read from env rather than using the Cloud Run deployment region.
-    gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    gemini_model = os.getenv("GEMINI_MODEL", "").strip()
+    if not gemini_model:
+        # No silent fallback: deploying a different model than you tested is worse than failing.
+        raise SystemExit("GEMINI_MODEL is not set in .env; refusing to deploy.")
     model_location = os.getenv("GOOGLE_CLOUD_LOCATION", "global")
     env_vars = (
         f"GOOGLE_GENAI_USE_VERTEXAI=true,"

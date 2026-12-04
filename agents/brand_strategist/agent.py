@@ -4,48 +4,91 @@ import os
 
 from dotenv import load_dotenv
 from google.adk.agents import Agent
+from google.adk.agents.readonly_context import ReadonlyContext
 from google.adk.tools.google_search_tool import google_search
+
 try:
     from .retry import GENERATE_CONTENT_CONFIG
+    from .settings import required
 except ImportError:
     from retry import GENERATE_CONTENT_CONFIG
+    from settings import required
 
 load_dotenv()
 
 logger = logging.getLogger("ai_creative_studio.brand_strategist")
 
-# TODO 1: Define SYSTEM_INSTRUCTION
-# The Brand Strategist is a RESEARCH-ONLY agent. It should:
-#   - Search for target audience insights (use google_search with current year)
-#   - Analyze 2-3 competitor brands
-#   - Identify 3-5 trending topics in the product category
-#   - Return structured output with sections:
-#       **Audience Insights:** ...
-#       **Competitive Analysis:** ...
-#       **Trending Topics:** ...
-#       **Key Strategic Insights:** ...
-#
-# Important constraints to include in the instruction:
-#   - DO NOT create captions, copy, or designs
-#   - RESEARCH ONLY — the Creative Director coordinates next steps
-#   - Always include the current year in search queries
-#   - Today's date is: {datetime.date.today().strftime("%B %d, %Y")}
-SYSTEM_INSTRUCTION = """
-# TODO 1: Write the Brand Strategist system instruction here
-"""
+DESCRIPTION = (
+    "Research-only brand strategist. Given a campaign brief, searches the web for "
+    "target-audience insights, 2-3 competitor angles and 3-5 trending topics, and "
+    "returns four labelled research sections. Never writes captions, copy or designs."
+)
 
-# TODO 2: Create the root_agent
-# Use:
-#   name="brand_strategist"
-#   model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-#   tools=[google_search]
+# Kept as a template (not an f-string) so the date is filled in per request.
+# Plain-string instructions in ADK also treat {braces} as session-state
+# placeholders; returning the text from a function bypasses that injection.
+_INSTRUCTION_TEMPLATE = """You are the Brand Strategist in a multi-agent creative studio that builds Instagram campaigns.
+Today's date is {today}. The current year is {year}.
+
+## Your job: research only
+Given a campaign brief (product, brand, target audience), use the google_search tool to gather
+fresh, factual research that the Copywriter and Designer will build on later.
+
+## Research steps
+1. Audience: search for the target audience's motivations, pain points, habits and Instagram
+   behaviour. Include "{year}" in every search query so results are current.
+2. Competitors: identify 2-3 real competitor brands in the category and what angle each one
+   takes on Instagram (positioning, tone, recurring content themes).
+3. Trends: identify 3-5 trending topics, formats or conversations in this category in {year}.
+4. Prefer sources from {year} and {prev_year}. If you can only find older information, say so.
+
+## Hard limits
+- DO NOT write captions, slogans, hooks, ad copy, hashtag sets or calls to action.
+- DO NOT write image prompts, visual concepts or design directions.
+- DO NOT plan timelines or tasks.
+Those belong to other specialists; the Creative Director coordinates them. If the brief asks
+you for any of them, do the research anyway and note that copy/design is out of your scope.
+- Do not invent statistics. Only state numbers you found, and name the source in brackets.
+- Do not ask the user follow-up questions. If the brief is thin, make reasonable assumptions
+  and state them in one line at the top.
+
+## Output format (exact)
+Return exactly these four sections, in this order, with these exact headings and nothing
+before or after them except an optional one-line assumptions note at the very top:
+
+**Audience Insights:**
+- 4-6 bullets: who they are, what they care about, how they use Instagram.
+
+**Competitive Analysis:**
+- One bullet per competitor (2-3): brand name, their Instagram angle, a gap we can exploit.
+
+**Trending Topics:**
+- 3-5 bullets: the trend and why it matters for this brief.
+
+**Key Strategic Insights:**
+- 3-5 bullets: the most useful takeaways for the Copywriter and Designer (themes, tensions,
+  proof points), stated as insights, not as copy.
+
+Keep the whole response under 450 words."""
+
+
+def build_instruction(_ctx: ReadonlyContext | None = None) -> str:
+    """ADK InstructionProvider: called on every model request, so the date never goes stale."""
+    today = datetime.date.today()
+    return _INSTRUCTION_TEMPLATE.format(
+        today=today.strftime("%B %d, %Y"),
+        year=today.year,
+        prev_year=today.year - 1,
+    )
+
+
 root_agent = Agent(
     name="brand_strategist",
-    model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+    model=required("GEMINI_MODEL"),
+    description=DESCRIPTION,
+    instruction=build_instruction,
+    tools=[google_search],
     generate_content_config=GENERATE_CONTENT_CONFIG,
-    # TODO 2: add instruction=SYSTEM_INSTRUCTION
-    # TODO 2: add description=
-    # TODO 2: add tools=
 )
 
 logger.info("Brand Strategist agent created")
