@@ -2,75 +2,75 @@
 
 Working checklist: every graded requirement, where it lives in the code, and how we prove it.
 Source: the capstone rubric, problem statement and milestones/FAQ (course material, not committed).
-Status: `[ ]` todo · `[~]` in progress · `[x]` verified (with evidence link or note).
+Status: `[ ]` todo · `[~]` partial · `[x]` verified. Evidence for every tick: [docs/verification.md](docs/verification.md).
 
 Code lives at the repo root (moved from `workshop/starter/` in P0; upstream docs in `workshop/` still use the old paths).
 
 ## 1. Orchestration (20%) — `agents/creative_director/`
 
-- [ ] Each specialist URL read from env (`*_AGENT_URL`) → `RemoteA2aAgent` → `AgentTool` (TODO 2)
-- [ ] Order enforced: Strategist → Copywriter → Designer → Critic → Project Manager
-- [ ] Context carried forward as structured input (our context envelope: BRIEF / RESEARCH / CAPTIONS / IMAGES / CRITIC_FEEDBACK)
-- [ ] Project Manager only called after an APPROVED verdict
-- [ ] Final answer assembles research, captions, images, review, timeline
-- [ ] Generation limits + timeouts on the orchestrator (`max_output_tokens`, `HttpOptions.timeout`)
-- [ ] `App` + `EventsCompactionConfig` (TODO 3), summarizer model from env, not hardcoded
+- [x] Each specialist URL read from env (`*_AGENT_URL`) → `RemoteA2aAgent` → `AgentTool` (TODO 2)
+- [x] Order enforced: Strategist → Copywriter → Designer → Critic → Project Manager
+- [x] Context carried forward as structured input (our context envelope: BRIEF / RESEARCH / CAPTIONS / IMAGES / CRITIC_FEEDBACK)
+- [x] Project Manager only called after an APPROVED verdict
+- [x] Final answer assembles research, captions, images, review, timeline
+- [x] Generation limits + timeouts on the orchestrator (`max_output_tokens`, `HttpOptions.timeout`)
+- [x] `App` + `EventsCompactionConfig` (TODO 3), summarizer model from env, not hardcoded
 
 ## 2. Quality gate & revision loop (20%) — `agents/critic/`, orchestrator
 
-- [ ] Critic output is exactly POSTS REVIEW / VISUALS REVIEW / OVERALL ASSESSMENT, 1–10 scores, APPROVED | NEEDS_REVISION
-- [ ] `review_image` called once per image, forced JSON (score, approval_status, what_works, issues, suggestions); scores used as-is
-- [ ] Overall = lowest concept score; any NEEDS_REVISION → overall NEEDS_REVISION; single top fix named
-- [ ] No images → VISUALS `NOT_REVIEWED`, counted as approved
-- [ ] Orchestrator parses the verdict programmatically, fail-closed (unparseable → NEEDS_REVISION, never silently APPROVED)
-- [ ] Owner-aware re-run: posts → Copywriter, visuals → Designer, both → Copywriter then Designer; then re-review
-- [ ] Revision cap: 2 rounds, then return NOT APPROVED without calling the PM
-- [ ] Verified: known-good sample → APPROVED, known-bad → NEEDS_REVISION, loop fires ≥1× in a full run
+- [x] Critic output is exactly POSTS REVIEW / VISUALS REVIEW / OVERALL ASSESSMENT, 1–10 scores, APPROVED | NEEDS_REVISION
+- [x] `review_image` called once per image, forced JSON (score, approval_status, what_works, issues, suggestions); scores used as-is
+- [x] Overall = lowest concept score; any NEEDS_REVISION → overall NEEDS_REVISION; single top fix named
+- [x] No images → VISUALS `NOT_REVIEWED`, counted as approved
+- [x] Orchestrator parses the verdict programmatically, fail-closed (unparseable → NEEDS_REVISION, never silently APPROVED)
+- [x] Owner-aware re-run: posts → Copywriter, visuals → Designer, both → Copywriter then Designer; then re-review
+- [x] Revision cap: 2 rounds, then return NOT APPROVED without calling the PM
+- [x] Verified: known-good sample → APPROVED, known-bad → NEEDS_REVISION, loop fires ≥1× in a full run
 
 ## 3. A2A (15%)
 
-- [ ] All five specialists serve a valid agent card at `/.well-known/agent.json`
-- [ ] No specialist logic in the orchestrator (only `RemoteA2aAgent` wrappers)
+- [x] All five specialists serve a valid agent card at `/.well-known/agent-card.json`
+- [x] No specialist logic in the orchestrator (only `RemoteA2aAgent` wrappers)
 - [ ] Each deployed card inspected with the A2A Inspector (screenshot)
 
 ## 4. Image generation (15%) — `agents/designer/image_gen_tool.py`
 
-- [ ] `genai.Client(vertexai=True)` → `GEMINI_IMAGE_MODEL` called directly in the FunctionTool (not as an agent)
-- [ ] Aspect ratio (1:1 / 4:5) injected into the prompt text; verified visibly different
-- [ ] Upload to `GCS_IMAGES_BUCKET`, return `gcs_uri` (never bytes)
-- [ ] ≥1 image per caption concept; quota/transient errors retried
-- [ ] Critic can read the stored images (bucket IAM for Critic's service account)
+- [x] `genai.Client(vertexai=True)` → `GEMINI_IMAGE_MODEL` called directly in the FunctionTool (not as an agent)
+- [x] Aspect ratio (1:1 / 4:5) injected into the prompt text; verified visibly different
+- [x] Upload to `GCS_IMAGES_BUCKET`, return `gcs_uri` (never bytes)
+- [x] ≥1 image per caption concept; quota/transient errors retried
+- [x] Critic can read the stored images (bucket IAM for Critic's service account)
 
 ## 5. Skills & MCP (10%) — `agents/copywriter/`, `agents/project_manager/`
 
-- [ ] Copywriter loads `instagram-copywriting` via `SkillToolset`; three distinct tones, hook, 5–10 hashtags, one CTA each
-- [ ] Copywriter builds on Strategist output (not a blank page)
-- [ ] PM always returns a full text timeline (no-Notion branch)
-- [ ] PM Notion branch via MCP toolset (`@notionhq/notion-mcp-server@1.9.1`)
-- [ ] `handle_notion_error` after_tool_callback rewrites 400/404 into recovery hints; forced-error test
+- [x] Copywriter loads `instagram-copywriting` via `SkillToolset`; three distinct tones, hook, 5–10 hashtags, one CTA each
+- [x] Copywriter builds on Strategist output (not a blank page)
+- [x] PM always returns a full text timeline (no-Notion branch)
+- [~] PM Notion branch via MCP toolset (`@notionhq/notion-mcp-server@1.9.1`): built and tested offline, no live Notion run (optional)
+- [x] `handle_notion_error` after_tool_callback rewrites 400/404 into recovery hints; forced-error test
 
 ## 6. Reliability & verification (10%)
 
-- [ ] Retries + backoff on model and tool calls; orchestrator gets more attempts than specialists (`retry.py`)
-- [ ] Strategist: research-only, four labelled sections (Audience Insights, Competitive Analysis, Trending Topics, Key Strategic Insights), current year in queries
-- [ ] Hands-on verification log per agent (`docs/verification.md`, to be written)
+- [x] Retries + backoff on model and tool calls; orchestrator gets more attempts than specialists (`retry.py`)
+- [x] Strategist: research-only, four labelled sections (Audience Insights, Competitive Analysis, Trending Topics, Key Strategic Insights), current year in queries
+- [x] Hands-on verification log per agent ([docs/verification.md](docs/verification.md))
 
 ## 7. Deployment, code quality, docs (10%)
 
-- [ ] Dockerfile per specialist builds and runs on Cloud Run
-- [ ] `deploy_all_specialists.py` → Cloud Run, writes `*_AGENT_URL` to `.env`
-- [ ] `deploy_orchestrator.py --action deploy` → Agent Engine, writes `AGENT_ENGINE_ID`
-- [ ] All behavior from env (text model, image model, region, bucket); no hardcoded model fallbacks
-- [ ] Notion token + DB IDs in Secret Manager
-- [ ] README: setup, local run, deployed run, verification, sample briefs, teardown
-- [ ] `teardown_gcp.sh` works with our `.env` (starter reads only `GCP_PROJECT_ID`/`PROJECT_ID`, needs fixing)
-- [ ] Demo recording of one full run showing a revision loop
+- [x] Dockerfile per specialist builds and runs on Cloud Run
+- [x] `deploy_all_specialists.py` → Cloud Run, writes `*_AGENT_URL` to `.env`
+- [x] `deploy_orchestrator.py --action deploy` → Agent Engine, writes `AGENT_ENGINE_ID`
+- [x] All behavior from env (text model, image model, region, bucket); no hardcoded model fallbacks
+- [~] Notion token + DB IDs in Secret Manager: deploy path in place, unused until Notion is set up
+- [x] README: setup, local run, deployed run, verification, sample briefs, teardown
+- [x] `teardown_gcp.sh` works with our `.env` (fixed; `--dry-run` verified)
+- [x] Demo recording of one full run showing a revision loop (deployed, real images, APPROVED after 1 round; 3 min 20 s)
 
 ## Submission gate
 
-- [ ] Repo public; `agents/`, `deploy/`, Dockerfiles, `.env.example`, README, demo present
-- [ ] No `.env`, keys, tokens in history (`uvx pre-commit run --all-files` + gitleaks clean)
-- [ ] Python 3.11/3.12 (pinned 3.12)
+- [~] Repo public; `agents/`, `deploy/`, Dockerfiles, `.env.example`, README, demo present (work is on `p8-deploy`: merge to `main` before submitting; demo link to add)
+- [x] No `.env`, keys, tokens in history (`uvx pre-commit run --all-files` + gitleaks clean)
+- [x] Python 3.11/3.12 (pinned 3.12)
 
 ## Known gaps in the starter (found in P0 review)
 
@@ -93,8 +93,8 @@ Verified on the developer laptop (Linux):
 - [x] gcloud account `sriharsha.aicapstone26@gmail.com`, project `creative-studio-aicap-26` (number 695040358486), ADC resolves
 - [x] `uv sync` clean on Python 3.12; `uv run adk web agents` starts
 - [x] `gemini-3-flash-preview` reachable on `global` via ADC (`scripts/smoke_models.py`: OK, 46 thinking tokens)
-- [ ] `gemini-3.1-flash-image` smoke (`--image`): deferred to P3 (costs money)
-- [ ] Images bucket `creative-studio-aicap-26-campaign-images` (us-central1): create in P3
+- [x] `gemini-3.1-flash-image` smoke (`--image`): passed 2026-12-18 after the billing upgrade
+- [x] Images bucket `creative-studio-aicap-26-campaign-images` (us-central1): created 2026-12-18
 
 Lessons:
 - Gemini 3 thinking tokens count against `max_output_tokens`. Too small a cap returns `text=None` with no error. Size every agent's cap with headroom.
@@ -174,6 +174,36 @@ Known risks to watch in those runs:
   only -> critic 9/10 APPROVED -> project_manager -> get_image_links. Final: APPROVED after 1 revision round,
   `APPROVED (code): True`, images 3, planned True. This is the claims rule and the revision loop working live.
   Evidence: `verification/campaign-20261218-135628.md` (laptop; gitignored).
+
+## Phase 8 (deploy) prep, 2026-12-18
+
+- Specialist images install `requirements.lock` (pinned from root uv.lock via `scripts/lock_agents.sh`);
+  no gcc/curl; designer's stale uv.lock removed; `.gcloudignore`/`.dockerignore` exclude `.env*`.
+  Verified offline: each agent starts from a copy of its own folder with the pinned deps and serves
+  its A2A card (5/5). `tests/test_deploy_config.py` guards the pins.
+- Cloud Run: timeout 300 -> 600 s (matches RemoteA2aAgent), max instances 10 -> 2.
+- Bucket IAM: designer objectCreator + objectViewer, critic objectViewer (compute SA).
+- Agent Engine: requirements pinned to tested versions; Agent Engine service agent gets Token Creator on
+  the compute SA so get_image_links signs; deploy refuses if a `.env` is inside creative_director/.
+- `scripts/run_deployed_campaign.py`: local-style trace against the deployed engine; evidence file.
+- **Deployed 2026-12-18 (laptop):** 5/5 Cloud Run services built and serve their cards at https URLs;
+  bucket roles granted; Agent Engine created; signing grant applied.
+- **First deployed campaign failed, two findings:**
+  1. The Director was deployed with `localhost` specialist URLs: the shell still had
+     `.local-stack.env` exported and `load_dotenv()` does not override existing env vars. Fix: the
+     deploy loads `.env` with `override=True` and refuses any specialist URL that is not https.
+  2. An unreachable specialist does not raise: RemoteA2aAgent yields an error event with no content
+     and AgentTool returns "". The P7 retry limit (on_tool_error) never fired, and because the model
+     reworded the brief each time, every strategist call reset the campaign: 9 calls in 25 s. Fix:
+     an empty result counts as a failure; failures and log survive strategist retries until research
+     exists; a third call after 2 failures is BLOCKED in code. Also: Agent Engine's session store
+     returns counters as floats (0.0), now coerced to int. Regression tests added.
+- **Deployed campaign passed (placeholder images), 2026-12-18, 288 s:** Agent Engine -> 5 Cloud Run
+  agents over A2A. Round 1: posts 6/10 (claims "medical-grade", "cortisol") + visuals 1/10 -> copywriter
+  and designer; round 2: visuals only -> designer; cap reached -> NOT APPROVED, PM not called;
+  get_image_links signed=True. Owner-aware revisions, cap and signing all verified in the cloud.
+- Done: deployed campaign with real images (18:57, 443 s): visuals 6/10 ("EQUA" logo) -> designer -> APPROVED after 1 round, PM planned, signed links. Recorded as the demo video.
+- Pending: optional A2A Inspector check; demo link in README.
 
 ## Findings from live runs (input to Phase 7)
 

@@ -46,8 +46,10 @@ from vertexai import Client, agent_engines
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-# Load environment variables
-load_dotenv()
+# Load environment variables. .env is the source of truth for a deploy: override=True so a
+# stale shell export (e.g. `source .local-stack.env` -> localhost URLs) cannot leak into the
+# deployed orchestrator.
+load_dotenv(project_root / ".env", override=True)
 
 # Configuration
 # CLOUD_RUN_REGION / GCP_REGION: real GCP region for Agent Runtime and Cloud Run.
@@ -73,6 +75,42 @@ DESIGNER_URL = os.getenv("DESIGNER_AGENT_URL", "")
 STRATEGIST_URL = os.getenv("STRATEGIST_AGENT_URL", "")
 CRITIC_URL = os.getenv("CRITIC_AGENT_URL", "")
 PM_URL = os.getenv("PM_AGENT_URL", "")
+
+
+REQUIREMENTS = [
+    "google-cloud-aiplatform[agent_engines]==1.165.1",
+    "google-adk[a2a]==1.31.1",
+    "google-genai==1.75.0",
+    "google-cloud-storage==3.17.2",
+    "python-dotenv==1.2.4",
+    "pydantic==2.14.4",
+    "cloudpickle==3.1.3",
+]
+
+COMPUTE_SA = f"{PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+# Agent Engine runs the orchestrator as this Google-managed service agent (created with
+# the project's first Agent Engine).
+AGENT_ENGINE_SA = f"service-{PROJECT_NUMBER}@gcp-sa-aiplatform-re.iam.gserviceaccount.com"
+
+
+def grant_signing_access():
+    """get_image_links signs URLs as COMPUTE_SA (SIGNING_SERVICE_ACCOUNT) through the IAM
+    signBlob API, so the Agent Engine service agent needs Token Creator on COMPUTE_SA.
+    COMPUTE_SA already has objectViewer on the bucket (granted when the Critic deploys),
+    which the signed links need to open."""
+    cmd = [
+        "gcloud", "iam", "service-accounts", "add-iam-policy-binding", COMPUTE_SA,
+        f"--member=serviceAccount:{AGENT_ENGINE_SA}",
+        "--role=roles/iam.serviceAccountTokenCreator",
+        f"--project={PROJECT_ID}", "--quiet",
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode == 0:
+        print(f"✓ {AGENT_ENGINE_SA} can sign image links as {COMPUTE_SA}")
+    else:
+        print("Warning: could not grant URL signing; image links will not open. Run:")
+        print("  " + " ".join(cmd))
+        print(f"  ({result.stderr.strip()})")
 
 
 def init_vertex_ai():
@@ -148,6 +186,16 @@ def deploy_orchestrator(auto_deploy_specialists=False):
     print("This will help us understand if single-stage deployment works,")
     print("or what specific error occurs that requires two-stage approach.")
 
+    # The orchestrator runs in Google Cloud: every specialist URL must be a deployed https URL.
+    urls = {"STRATEGIST_AGENT_URL": STRATEGIST_URL, "COPYWRITER_AGENT_URL": COPYWRITER_URL,
+            "DESIGNER_AGENT_URL": DESIGNER_URL, "CRITIC_AGENT_URL": CRITIC_URL, "PM_AGENT_URL": PM_URL}
+    bad = {k: v or "(not set)" for k, v in urls.items()
+           if not v.startswith("https://") or "localhost" in v or "127.0.0.1" in v}
+    if bad:
+        raise SystemExit("Refusing to deploy: these specialist URLs are not deployed https URLs:\n  "
+                         + "\n  ".join(f"{k}={v}" for k, v in bad.items())
+                         + "\nRun deploy/deploy_all_specialists.py (it writes them to .env).")
+
     init_vertex_ai()
 
     # Import the app from agent.py
@@ -169,13 +217,8 @@ def deploy_orchestrator(auto_deploy_specialists=False):
     print("\n  Configuration:")
     print(f"    - Display Name: {DISPLAY_NAME}")
     print("    - Requirements:")
-    print("      • google-cloud-aiplatform[agent_engines]>=1.132.0,<2.0.0")
-    print("      • google-adk[a2a]==1.31.1")
-    print("      • google-genai>=1.70.0")
-    print("      • google-cloud-storage>=2.10.0")
-    print("      • python-dotenv>=1.0.0")
-    print("      • pydantic>=2.0.0")
-    print("      • cloudpickle>=3.0.0")
+    for requirement in REQUIREMENTS:
+        print(f"      • {requirement}")
     print("    - Environment Variables:")
     print(f"      • COPYWRITER_AGENT_URL={COPYWRITER_URL or '(not set)'}")
     print(f"      • DESIGNER_AGENT_URL={DESIGNER_URL or '(not set)'}")
@@ -188,19 +231,17 @@ def deploy_orchestrator(auto_deploy_specialists=False):
         # relative path - this is how the module-level agent_engines.create() API
         # discovers and tarballs local packages for upload to the staging bucket.
         os.chdir(project_root / "agents")
+        # extra_packages uploads the whole folder: never ship a local secrets file with it.
+        leaked = [str(f) for f in Path("creative_director").rglob(".env*") if f.name != ".env.example"]
+        if leaked:
+            raise SystemExit(f"Refusing to upload {leaked}: move or delete them first.")
 
         agent_engine_resource = agent_engines.create(
             agent_engine=adk_app,
             display_name=DISPLAY_NAME,
-            requirements=[
-                "google-cloud-aiplatform[agent_engines]>=1.132.0,<2.0.0",
-                "google-adk[a2a]==1.31.1",
-                "google-genai>=1.70.0",
-                "google-cloud-storage>=2.10.0",
-                "python-dotenv>=1.0.0",
-                "pydantic>=2.0.0",
-                "cloudpickle>=3.0.0",
-            ],
+            # Same versions as the local tests (root uv.lock): the App is pickled locally
+            # and unpickled on Agent Engine, so the two sides must match.
+            requirements=REQUIREMENTS,
             extra_packages=["creative_director"],
             env_vars={
                 "COPYWRITER_AGENT_URL": COPYWRITER_URL,
@@ -217,9 +258,10 @@ def deploy_orchestrator(auto_deploy_specialists=False):
                 "GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY": "true",
                 "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "true",
                 # SA used to sign GCS image URLs - required for get_image_links tool.
-                "SIGNING_SERVICE_ACCOUNT": f"{PROJECT_NUMBER}-compute@developer.gserviceaccount.com",
+                "SIGNING_SERVICE_ACCOUNT": COMPUTE_SA,
             },
         )
+        grant_signing_access()
 
         # Extract resource name and ID
         resource_name = agent_engine_resource.resource_name
@@ -389,7 +431,8 @@ def cleanup_agent_engine(resource_name: str):
         client = Client(project=PROJECT_ID, location=LOCATION)
 
         # Delete the agent engine
-        client.agent_engines.delete(resource_name=resource_name)
+        # force=True also deletes the engine's sessions (a tested engine always has some).
+        client.agent_engines.delete(name=resource_name, force=True)
 
         print("\n" + "=" * 70)
         print("✅ AGENT ENGINE DELETED SUCCESSFULLY!")

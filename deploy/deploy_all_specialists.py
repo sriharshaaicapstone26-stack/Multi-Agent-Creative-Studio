@@ -266,8 +266,12 @@ async def deploy_single_agent(
         f"--set-env-vars={env_vars}",
         "--memory=1Gi",
         "--cpu=1",
-        "--timeout=300",
-        "--max-instances=10",
+        # 600 s matches RemoteA2aAgent's client timeout: three real images (with retries)
+        # or three image reviews can exceed the old 300 s.
+        "--timeout=600",
+        # The services are public (A2A cards must be readable). A low cap limits what a
+        # stranger hammering a URL could spend; one campaign needs one instance each.
+        "--max-instances=2",
         "--min-instances=0",
         "--quiet",
     ]
@@ -296,9 +300,9 @@ async def deploy_single_agent(
         # Update A2A configuration
         await update_agent_a2a_config(name, url, project_id, region)
 
-    # Grant Designer SA write access to the GCS images bucket
-    if name == "designer" and url and os.getenv("GCS_IMAGES_BUCKET"):
-        await grant_designer_gcs_access(name, project_id, region)
+    # Bucket access for the services that touch images
+    if name in BUCKET_ROLES and url and os.getenv("GCS_IMAGES_BUCKET"):
+        await grant_bucket_access(name, project_id, region)
 
     return url
 
@@ -382,18 +386,26 @@ async def update_agent_a2a_config(
         print(f"   Warning: Could not update A2A config for {service_name}: {stderr}")
 
 
-async def grant_designer_gcs_access(
+# Designer writes new images (create-only) and, in cached mode, lists and reads the pool.
+# Critic reads the images it reviews.
+BUCKET_ROLES = {
+    "designer": ("roles/storage.objectCreator", "roles/storage.objectViewer"),
+    "critic": ("roles/storage.objectViewer",),
+}
+
+
+async def grant_bucket_access(
     service_name: str, project_id: str, region: str
 ) -> None:
     """
-    Grant the Designer Cloud Run service account storage.objectCreator on GCS bucket.
-    Called automatically after designer deployment when GCS_IMAGES_BUCKET is set.
+    Grant the service's Cloud Run service account its BUCKET_ROLES on the images bucket.
+    Called automatically after deployment when GCS_IMAGES_BUCKET is set.
     """
     bucket = os.getenv("GCS_IMAGES_BUCKET")
     if not bucket:
         return
 
-    print(f"   Granting GCS write access to {service_name} service account...")
+    print(f"   Granting bucket access to the {service_name} service account...")
 
     # Retrieve the service account email used by the Cloud Run service
     _, sa_email, _ = await run_command_async([
@@ -413,18 +425,18 @@ async def grant_designer_gcs_access(
         ])
         sa_email = f"{project_number.strip()}-compute@developer.gserviceaccount.com"
 
-    returncode, _, stderr = await run_command_async([
-        "gcloud", "storage", "buckets", "add-iam-policy-binding",
-        f"gs://{bucket}",
-        f"--member=serviceAccount:{sa_email}",
-        "--role=roles/storage.objectCreator",
-        f"--project={project_id}",
-    ])
-
-    if returncode == 0:
-        print(f"   ✓ GCS access granted to {sa_email}")
-    else:
-        print(f"   Warning: Could not grant GCS access: {stderr.strip()}")
+    for role in BUCKET_ROLES[service_name]:
+        returncode, _, stderr = await run_command_async([
+            "gcloud", "storage", "buckets", "add-iam-policy-binding",
+            f"gs://{bucket}",
+            f"--member=serviceAccount:{sa_email}",
+            f"--role={role}",
+            f"--project={project_id}",
+        ])
+        if returncode == 0:
+            print(f"   ✓ {role} on gs://{bucket} granted to {sa_email}")
+        else:
+            print(f"   Warning: Could not grant {role}: {stderr.strip()}")
 
 
 async def deploy_all_agents(project_id: str, region: str) -> dict[str, str]:
