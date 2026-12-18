@@ -39,7 +39,7 @@ Status: **PASS** verified · **PARTIAL** verified in part (gap stated) · **PEND
 | 2026-12-18, 375 s | local A2A stack | real | critic: posts 6/10 with `Unsupported Claims: "Drink 16oz within 30 minutes…", "Reduce intake 2 hours before sleep"` → copywriter revised Caption 2 only → critic 9/10 → **APPROVED after 1 revision round**, PM planned, 3 real images |
 | 2026-12-18, first try | deployed | placeholder | FAILED: Director deployed with localhost URLs; exposed a retry loop. Both fixed (see below) |
 | 2026-12-18, 288 s | **deployed** (Agent Engine → Cloud Run) | placeholder | round 1: posts 6/10 (claims "medical-grade", "cortisol") + visuals 1/10 → copywriter and designer; round 2: visuals only → designer; cap reached → **NOT APPROVED**, PM not called; `get_image_links` returned signed URLs |
-| demo recording | deployed | real | PENDING: result to be added |
+| 2026-12-18 18:57, 443 s (the recorded demo) | **deployed** | real | critic: visuals 6/10 (Visual 1 showed an "EQUA" logo instead of EcoFlow) → designer revised all three → critic **APPROVED after 1 revision round** → PM planned; `get_image_links` signed=True; 3 real images in the bucket. Saved as `verification/deployed-campaign-20261218-185728.md`. Recorded in a 3 min 20 s video: Cloud Run services, the Critic's agent card, Agent Engine, the run (replayed at reading pace from the real session output), the approved images and the bucket |
 
 ## Deployment
 

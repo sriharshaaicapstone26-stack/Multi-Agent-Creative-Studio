@@ -64,7 +64,7 @@ Code lives at the repo root (moved from `workshop/starter/` in P0; upstream docs
 - [~] Notion token + DB IDs in Secret Manager: deploy path in place, unused until Notion is set up
 - [x] README: setup, local run, deployed run, verification, sample briefs, teardown
 - [x] `teardown_gcp.sh` works with our `.env` (fixed; `--dry-run` verified)
-- [~] Demo recording of one full run showing a revision loop (recorded run's result pending)
+- [x] Demo recording of one full run showing a revision loop (deployed, real images, APPROVED after 1 round; 3 min 20 s)
 
 ## Submission gate
 
@@ -202,7 +202,8 @@ Known risks to watch in those runs:
   agents over A2A. Round 1: posts 6/10 (claims "medical-grade", "cortisol") + visuals 1/10 -> copywriter
   and designer; round 2: visuals only -> designer; cap reached -> NOT APPROVED, PM not called;
   get_image_links signed=True. Owner-aware revisions, cap and signing all verified in the cloud.
-- Pending: deployed campaign with real images (demo), optional A2A Inspector check.
+- Done: deployed campaign with real images (18:57, 443 s): visuals 6/10 ("EQUA" logo) -> designer -> APPROVED after 1 round, PM planned, signed links. Recorded as the demo video.
+- Pending: optional A2A Inspector check; demo link in README.
 
 ## Findings from live runs (input to Phase 7)
 
