@@ -10,3 +10,12 @@ dependencies = [
     "google-cloud-storage>=2.10.0",
     "pydantic>=2.0.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["agents"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
