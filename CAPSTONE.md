@@ -100,10 +100,10 @@ Lessons:
 - Gemini 3 thinking tokens count against `max_output_tokens`. Too small a cap returns `text=None` with no error. Size every agent's cap with headroom.
 - Since 2026-11-16 the trial credit does not pay for Gemini on Vertex AI: model calls bill to the card. Infra (Cloud Run, GCS, Build, AR, Secret Manager) stays on credit.
 
-## P1-P4 status (code done, live checks pending)
+## P1-P5 status (code done, live checks pending)
 
 Branches are stacked; each contains the previous: `p0-foundations` -> `p1-strategist` -> `p2-copywriter`
--> `p3-designer` -> `p4-critic`. Work from `p4-critic`. 81 offline tests pass (`uv run pytest -q`).
+-> `p3-designer` -> `p4-critic` -> `p5-project-manager`. Work from `p5-project-manager`. 106 offline tests pass (`uv run pytest -q`).
 
 | Phase | Agent | Offline | Live check (laptop, costs money) |
 |---|---|---|---|
@@ -111,6 +111,7 @@ Branches are stacked; each contains the previous: `p0-foundations` -> `p1-strate
 | P2 | Copywriter + Skill | 12 tests | `scripts/verify_copywriter.py` (not run) |
 | P3 | Designer | 17 tests | `scripts/verify_designer.py` (not run; needs bucket) |
 | P4 | Critic + verdict | 34 tests | `scripts/verify_critic.py` (not run) |
+| P5 | Project Manager | 25 tests | `scripts/verify_pm.py` (not run; text-only unless NOTION_* set) |
 
 Design notes worth knowing:
 - Specialists read the **context envelope** (BRIEF / RESEARCH / CAPTIONS / IMAGES / CRITIC_FEEDBACK) from
@@ -125,7 +126,10 @@ Design notes worth knowing:
 
 Run on the laptop, from the repo root, in this order. Paste back only PASS/FAIL lines and errors.
 
-1. `git fetch origin && git switch p4-critic && uv sync && uv run pytest -q`  (free; expect 81 passed)
+0. BLOCKER (2026-12-18): Gemini on Vertex returns 403 "eligible paid billing account" on every model while the
+   billing account is a free trial. Owner is upgrading to a paid account and lowering the Vertex cap to INR 400.
+   Re-run `scripts/smoke_models.py` 5x after ~10 min; continue only at 5/5 PASS. If still 403: support case.
+1. `git fetch origin && git switch p5-project-manager && uv sync && uv run pytest -q`  (free; expect 106 passed)
 2. `uv run python scripts/verify_strategist.py`  (few rupees)
 3. `uv run python scripts/verify_copywriter.py`  (few rupees)
 4. Create the bucket (approve the small storage cost):
@@ -134,6 +138,7 @@ Run on the laptop, from the repo root, in this order. Paste back only PASS/FAIL 
 6. Decide: run `DESIGNER_IMAGE_MODE=real uv run python scripts/verify_designer.py` once (3 images, a few rupees each)?
 7. `uv run python scripts/verify_critic.py`  (copy only), then again with `--image <gs://...>` for 1-2
    URIs printed by step 5 or 6. Placeholder images should come back NEEDS_REVISION.
+7b. `uv run python scripts/verify_pm.py`  (pennies; text-only plan)
 8. Decisions for me: merge P0-P4 into `main` (public default branch) now or after P6? Keep `verification/`
    evidence files out of git (current) or commit selected ones as grading evidence?
 
@@ -143,11 +148,11 @@ Known risks to watch in those runs:
 - The year-in-every-search check may fail if the model writes one query without the year; that is a prompt
   fix, not a code bug.
 - `gemini-3.1-flash-image` availability on `global` is still untested (step 6).
+- Model catalog lists `gemini-2.5-flash`, but calls return 404 (retired). Listed != usable.
 
 ## Next session: start here
 
 1. Read the morning-checklist results, fix anything that failed.
-2. Phase 5: Project Manager (no-Notion text timeline first; Notion MCP branch + handle_notion_error callback).
 3. Phase 6: Creative Director: RemoteA2aAgent + AgentTool per specialist, envelope building, verdict loop
    via the shared `verdict.py`, revision cap 2, stop unapproved without calling the PM.
 4. Later: update the claude.ai design doc (credit text + real env var names).
