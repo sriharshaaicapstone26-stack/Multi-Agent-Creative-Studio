@@ -22,6 +22,7 @@ from google.genai import types  # noqa: E402
 class RunResult:
     text: str = ""
     tool_calls: list[tuple[str, dict]] = field(default_factory=list)
+    tool_results: list[tuple[str, dict]] = field(default_factory=list)
     search_queries: list[str] = field(default_factory=list)
     sources: int = 0
 
@@ -37,6 +38,8 @@ async def run_agent(agent, message: str) -> RunResult:
     async for event in runner.run_async(user_id="verifier", session_id=session.id, new_message=content):
         for call in event.get_function_calls() or []:
             out.tool_calls.append((call.name, dict(call.args or {})))
+        for resp in event.get_function_responses() or []:
+            out.tool_results.append((resp.name, dict(resp.response or {})))
         gm = getattr(event, "grounding_metadata", None)
         if gm:
             out.search_queries.extend(gm.web_search_queries or [])

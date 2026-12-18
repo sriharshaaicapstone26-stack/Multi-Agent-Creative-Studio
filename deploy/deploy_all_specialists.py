@@ -223,10 +223,19 @@ async def deploy_single_agent(
         print(f"   Adding GCS_IMAGES_BUCKET to {name}...")
         env_vars += f",GCS_IMAGES_BUCKET={gcs_bucket}"
 
-    # Pass image model override to designer
-    gemini_image_model = os.getenv("GEMINI_IMAGE_MODEL", "")
-    if gemini_image_model and name == "designer":
+    # Designer: image model is required (no silent fallback); image mode is passed through.
+    if name == "designer":
+        gemini_image_model = os.getenv("GEMINI_IMAGE_MODEL", "").strip()
+        if not gemini_image_model:
+            raise SystemExit("GEMINI_IMAGE_MODEL is not set in .env; refusing to deploy the designer.")
+        if not gcs_bucket:
+            raise SystemExit("GCS_IMAGES_BUCKET is not set in .env; the designer cannot store images.")
         env_vars += f",GEMINI_IMAGE_MODEL={gemini_image_model}"
+        image_mode = os.getenv("DESIGNER_IMAGE_MODE", "real").strip() or "real"
+        print(f"   DESIGNER_IMAGE_MODE={image_mode}")
+        env_vars += f",DESIGNER_IMAGE_MODE={image_mode}"
+        if os.getenv("DESIGNER_CACHE_POOL"):
+            env_vars += f",DESIGNER_CACHE_POOL={os.getenv('DESIGNER_CACHE_POOL')}"
 
     # Store Notion credentials in Secret Manager for project-manager
     secret_refs: dict[str, str] = {}
