@@ -431,7 +431,8 @@ def cleanup_agent_engine(resource_name: str):
         client = Client(project=PROJECT_ID, location=LOCATION)
 
         # Delete the agent engine
-        client.agent_engines.delete(resource_name=resource_name)
+        # force=True also deletes the engine's sessions (a tested engine always has some).
+        client.agent_engines.delete(name=resource_name, force=True)
 
         print("\n" + "=" * 70)
         print("✅ AGENT ENGINE DELETED SUCCESSFULLY!")
