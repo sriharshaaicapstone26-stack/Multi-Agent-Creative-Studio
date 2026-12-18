@@ -42,7 +42,7 @@ def new_campaign(brief: str = "") -> dict[str, Any]:
     return {
         "brief": brief, "research": "", "captions": "", "designs": "", "images": [],
         "critic": "", "verdict": None, "approved": False, "failed_reviews": 0,
-        "unparseable_reviews": 0, "designer_attempted": False, "plan": "", "log": [],
+        "unparseable_reviews": 0, "designer_attempted": False, "plan": "", "log": [], "failures": {},
     }
 
 
@@ -94,8 +94,11 @@ def gate(tool_name: str, c: dict) -> Optional[str]:
     if tool_name == "critic":
         if not c["captions"]:
             return "call copywriter first; there is nothing to review."
-        if not c["designer_attempted"]:
-            return "call designer first; the Critic must review the actual images."
+        if not c["images"]:
+            # Require real image links, not just a designer attempt: a review without images
+            # would mark visuals NOT_REVIEWED (= approved) and let an image-less campaign through.
+            return ("call designer first; the Critic must review the actual images, and there are "
+                    "no image links yet.")
         if over_cap and not c["approved"]:
             return "revision cap reached; deliver the campaign as NOT APPROVED."
     if tool_name == "project_manager" and not c["approved"]:
@@ -156,8 +159,10 @@ def before_tool(tool, args: dict, tool_context) -> Optional[dict]:
         return None
     c = _campaign(tool_context.state)
     llm_request = str(args.get("request", ""))
-    if name == "brand_strategist":
-        c = new_campaign(brief=llm_request)  # research starts a new campaign
+    if name == "brand_strategist" and (c["research"] or c["brief"] != llm_request):
+        # Research starts a new campaign; retrying the same brief after an error does not
+        # (it keeps the failure count, so a broken strategist cannot be retried forever).
+        c = new_campaign(brief=llm_request)
     reason = gate(name, c)
     if reason:
         c["log"] = c["log"] + [f"blocked {name}: {reason}"]
@@ -182,7 +187,7 @@ def after_tool(tool, args: dict, tool_context, tool_response: Any) -> Optional[d
     if name not in SPECIALISTS:
         return None
     text = _text(tool_response)
-    if text.startswith("BLOCKED:"):
+    if text.startswith(("BLOCKED:", "ERROR:")):
         return None
     c = _campaign(tool_context.state)
     if name == "brand_strategist":
@@ -213,3 +218,27 @@ def after_tool(tool, args: dict, tool_context, tool_response: Any) -> Optional[d
         c["plan"] = text
     tool_context.state[STATE_KEY] = c
     return None
+
+
+MAX_ATTEMPTS_PER_SPECIALIST = 2
+
+
+def on_tool_error(tool, args: dict, tool_context, error: Exception) -> Optional[dict]:
+    """on_tool_error_callback: a failed specialist call (network, timeout, cold start,
+    remote crash) becomes an instruction instead of ending the whole campaign run."""
+    name = getattr(tool, "name", "")
+    if name not in SPECIALISTS:
+        return None  # let other tool errors surface as usual
+    c = _campaign(tool_context.state)
+    failures = dict(c.get("failures", {}))
+    failures[name] = failures.get(name, 0) + 1
+    c["failures"] = failures
+    detail = f"{type(error).__name__}: {str(error)[:200]}"
+    if failures[name] < MAX_ATTEMPTS_PER_SPECIALIST:
+        advice = "Retry this exact call once."
+    else:
+        advice = (f"{name} has now failed {failures[name]} times. Do not retry it. Tell the user which "
+                  "step failed and deliver everything produced so far, marked NOT APPROVED.")
+    c["log"] = c["log"] + [f"error {name}: {detail}"]
+    tool_context.state[STATE_KEY] = c
+    return {"result": f"ERROR: the {name} call failed ({detail}). {advice}"}

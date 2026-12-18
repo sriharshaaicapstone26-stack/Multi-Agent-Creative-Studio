@@ -103,7 +103,7 @@ Lessons:
 ## P1-P6 status (code done, live checks pending)
 
 Branches are stacked; each contains the previous: `p0-foundations` -> `p1-strategist` -> `p2-copywriter`
--> `p3-designer` -> `p4-critic` -> `p5-project-manager` -> `p6-creative-director`. Work from `p6-creative-director`. 123 offline tests pass (`uv run pytest -q`).
+-> `p3-designer` -> `p4-critic` -> `p5-project-manager` -> `p6-creative-director` -> `p7-hardening`. Work from `p7-hardening`. 136 offline tests pass (`uv run pytest -q`).
 
 | Phase | Agent | Offline | Live check (laptop, costs money) |
 |---|---|---|---|
@@ -135,7 +135,7 @@ Run on the laptop, from the repo root, in this order. Paste back only PASS/FAIL 
 0. RESOLVED 2026-12-18 (billing account upgraded; smoke 5/5 after ~1h). Was: Gemini on Vertex returns 403 "eligible paid billing account" on every model while the
    billing account is a free trial. Owner is upgrading to a paid account and lowering the Vertex cap to INR 400.
    Re-run `scripts/smoke_models.py` 5x after ~10 min; continue only at 5/5 PASS. If still 403: support case.
-1. `git fetch origin && git switch p6-creative-director && uv sync && uv run pytest -q`  (free; expect 123 passed)
+1. `git fetch origin && git switch p7-hardening && uv sync && uv run pytest -q`  (free; expect 136 passed)
 2. `uv run python scripts/verify_strategist.py`  (few rupees)
 3. `uv run python scripts/verify_copywriter.py`  (few rupees)
 4. Create the bucket (approve the small storage cost):
@@ -159,16 +159,36 @@ Known risks to watch in those runs:
 - `gemini-3.1-flash-image` availability on `global` is still untested (step 6).
 - Model catalog lists `gemini-2.5-flash`, but calls return 404 (retired). Listed != usable.
 
-## Findings from live runs (for Phase 7)
+## Phase 7 (hardening) done
+
+- Unsupported product claims: Critic lists them in `Unsupported Claims`; code forces posts NEEDS_REVISION, score <= 6.
+  Copywriter instruction forbids inventing integrations, sensors, alerts, prices, stats.
+- Failed specialist call -> `ERROR: ... Retry this exact call once` (on_tool_error_callback); second failure ->
+  stop and deliver NOT APPROVED. Critic now requires real image links (fail-closed if the Designer produced none).
+- Teardown reads GOOGLE_CLOUD_PROJECT / CLOUD_RUN_REGION / GCS_IMAGES_BUCKET, runs vertexai via uv, `--dry-run`.
+- Deploy: no GOOGLE_API_KEY, no model fallbacks (refuses to deploy without GEMINI_MODEL).
+- Full local A2A campaign (placeholder images) passed 2026-12-18: 2 revision rounds, cap, NOT APPROVED, no plan.
+- **Full local A2A campaign with real images passed 2026-12-18 (375 s):** strategist -> copywriter ->
+  designer (3 real images) -> critic: posts 6/10 NEEDS_REVISION, `Unsupported Claims: "Drink 16oz within 30
+  minutes of light exposure", "Reduce intake 2 hours before sleep" (Caption 2)` -> copywriter revised Caption 2
+  only -> critic 9/10 APPROVED -> project_manager -> get_image_links. Final: APPROVED after 1 revision round,
+  `APPROVED (code): True`, images 3, planned True. This is the claims rule and the revision loop working live.
+  Evidence: `verification/campaign-20261218-135628.md` (laptop; gitignored).
+
+## Findings from live runs (input to Phase 7)
 
 - Copywriter invented product features not in brief/research ("syncs with Oura/Apple Watch", "haptic
   nudges"). Add an unsupported-claims check to the Critic's posts review so it triggers a revision.
-- Not yet live-tested: real image generation (`DESIGNER_IMAGE_MODE=real`), Critic review_image on real
-  images (Vertex reading gs:// URIs), the full A2A campaign (step 7c).
+- Real-image run (2026-12-18): the Director's request to the PM invented "Budget: $15,000. Include Notion
+  sync." (not in the brief). Fixed in `prompt.py`: never add budget, dates, features or tools the brief
+  doesn't state; ask the specialist to label them as assumptions.
+- Locally, `get_image_links` returns plain storage.googleapis.com URLs (no SIGNING_SERVICE_ACCOUNT), which
+  don't open because the bucket is private. Expected: on Cloud Run / Agent Engine it signs with the service
+  account (needs `roles/iam.serviceAccountTokenCreator` on itself). Check in Phase 8.
 
 ## Next session: start here
 
-1. Read the morning-checklist results, fix anything that failed.
-3. Phase 7/8: harden from live-run findings, then deploy (Cloud Run + Agent Engine), bucket IAM for
+1. Live checks and the real-image campaign all passed (2026-12-18).
+3. Phase 8: harden from live-run findings, then deploy (Cloud Run + Agent Engine), bucket IAM for
    Designer/Critic service accounts, README, demo.
 4. Later: update the claude.ai design doc (credit text + real env var names).

@@ -26,11 +26,11 @@ from google.genai import types
 try:
     from .image_review_tool import review_image
     from .verdict import (NEEDS_REVISION, NOT_REVIEWED, APPROVED, Section, enforce_status,
-                          parse_verdict, render_verdict, status_from_reviews)
+                          has_unsupported_claims, parse_verdict, render_verdict, status_from_reviews)
 except ImportError:
     from image_review_tool import review_image
     from verdict import (NEEDS_REVISION, NOT_REVIEWED, APPROVED, Section, enforce_status,
-                         parse_verdict, render_verdict, status_from_reviews)
+                         has_unsupported_claims, parse_verdict, render_verdict, status_from_reviews)
 
 STATE_KEY = "temp:critic_guard"
 _GS_URI = re.compile(r"gs://[A-Za-z0-9._-]+/[^\s'\"<>)\]]+")
@@ -106,6 +106,16 @@ def normalize_verdict(model_text: str, expected: list[str], reviews: dict[str, d
     parsed = parse_verdict(model_text)
     if parsed.posts is not None and parsed.posts.score is not None and parsed.posts.status:
         posts = enforce_status(parsed.posts)
+        if has_unsupported_claims(posts):
+            # Invented product facts are a hard fail, whatever score the model gave.
+            claims = posts.fields["unsupported claims"]
+            posts.status = NEEDS_REVISION
+            posts.score = min(posts.score, 6)
+            issues = posts.fields.get("issues", "")
+            posts.fields["issues"] = f"Unsupported claims: {claims}" + (
+                f" | {issues}" if issues and issues.lower() != "none" else "")
+            if not posts.fields.get("suggestions") or posts.fields["suggestions"].lower() == "none":
+                posts.fields["suggestions"] = "Remove or rephrase every unsupported claim."
     else:
         posts = Section(score=None, status=NEEDS_REVISION, fields={
             "what works": "None",

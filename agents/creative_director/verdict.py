@@ -207,6 +207,8 @@ def render_verdict(posts: Section, visuals: Section, priority: str, per_image: s
         lines = [f"**{title}:**", f"- Score: {_score_text(sec.score)}", f"- Status: {sec.status}"]
         if extra:
             lines.append(f"- Per Image: {extra}")
+        if title == "POSTS REVIEW":
+            lines.append(f"- Unsupported Claims: {sec.fields.get('unsupported claims') or 'None'}")
         for key in ("what works", "issues", "suggestions"):
             lines.append(f"- {key.title()}: {sec.fields.get(key) or 'None'}")
         return lines
@@ -228,6 +230,17 @@ def enforce_status(sec: Section) -> Section:
     if sec.score is None or sec.score < APPROVAL_THRESHOLD or sec.status != APPROVED:
         sec.status = NEEDS_REVISION
     return sec
+
+
+_NONE_VALUES = {"", "none", "n/a", "na", "no", "none found", "-"}
+
+
+def has_unsupported_claims(sec: Section | None) -> bool:
+    """True if the POSTS review lists claims not backed by the brief or research."""
+    if sec is None:
+        return False
+    value = sec.fields.get("unsupported claims", "").strip().strip(".*` ").lower()
+    return value not in _NONE_VALUES
 
 
 def status_from_reviews(scores: list[int]) -> str:

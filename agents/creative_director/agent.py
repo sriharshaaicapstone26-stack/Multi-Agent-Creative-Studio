@@ -89,6 +89,7 @@ def create_creative_director():
         generate_content_config=generation_config,
         before_tool_callback=orchestration.before_tool,
         after_tool_callback=orchestration.after_tool,
+        on_tool_error_callback=orchestration.on_tool_error,
     )
 
     # Long five-agent runs grow the event history; compaction summarises old events so the

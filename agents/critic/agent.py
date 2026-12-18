@@ -40,6 +40,14 @@ Judge the 3 captions together against: hook strength in the first line, clarity 
 voice, audience fit (use the research), tonal variety, 5-10 relevant hashtags, one specific
 CTA each, and alignment with the visuals.
 
+## Check for unsupported claims (hard rule)
+List every product feature, integration (other apps or devices), sensor, alert type, price,
+certification, health or performance claim, or statistic in the captions that is NOT stated in
+the BRIEF or the RESEARCH. Example: the brief says "tracks hydration"; a caption saying it
+"syncs with Apple Watch" or "uses haptic nudges" is unsupported. Put them in
+"Unsupported Claims" (quote each one, with its caption number), or write None. Any unsupported
+claim means the posts status is NEEDS_REVISION and the score is at most 6.
+
 ## Review the visuals: you MUST look at every image
 For EVERY gs:// URI in the input, call `review_image` exactly once, BEFORE writing your
 answer, with:
@@ -71,6 +79,7 @@ A score below 7 is always NEEDS_REVISION.
 **POSTS REVIEW:**
 - Score: X/10
 - Status: APPROVED or NEEDS_REVISION
+- Unsupported Claims: quoted claims with caption numbers, or None
 - What Works: specific strengths
 - Issues: specific problems, naming the caption numbers, or None
 - Suggestions: concrete rewrites the Copywriter can apply, or None

@@ -22,8 +22,8 @@ from _live import envelope, report, run_agent, save_evidence
 from critic.agent import root_agent as critic
 from critic.verdict import decide, parse_verdict
 
-BRIEF = ("Launch campaign for EcoFlow, a smart water bottle that tracks hydration. "
-         "Target health-conscious millennials.")
+BRIEF = ("Launch campaign for EcoFlow, a smart water bottle that tracks hydration and glows "
+         "when you are behind on water. Target health-conscious millennials.")
 STRONG = """**Caption 1 (Inspirational): Your Best Streak Yet**
 You track steps. Why not sips?
 EcoFlow turns hydration into a streak you will not want to break: it glows when you fall behind.
@@ -33,7 +33,7 @@ CTA: Save this and start your 7-day hydration streak tomorrow.
 
 **Caption 2 (Educational): The 2pm Slump Is Thirst**
 That 2pm fog is often mild dehydration, not a missing espresso.
-EcoFlow logs every sip and nudges you before the slump arrives.
+EcoFlow tracks every sip and glows before the slump arrives.
 .
 #HydrationFacts #EcoFlow #EnergyBoost #HealthyHabits #WorkdayWellness #SmartBottle
 CTA: Share this with the coworker who lives on cold brew.
@@ -44,6 +44,10 @@ Tag your hydration buddy and join this week's #RefillCrew challenge.
 .
 #RefillCrew #EcoFlow #HydrationChallenge #WellnessCommunity #DrinkUp
 CTA: Comment with the friend who needs this challenge most."""
+# STRONG plus features the brief never mentions: must fail on unsupported claims alone.
+INVENTED = STRONG.replace(
+    "EcoFlow tracks every sip and glows before the slump arrives.",
+    "EcoFlow syncs with your Apple Watch and Oura ring, and its haptic nudges cut fatigue by 40%.")
 WEAK = """**Caption 1 (Inspirational): Bottle**
 Introducing our new bottle. It is a bottle.
 .
@@ -84,11 +88,18 @@ async def main_async(images: list[str]) -> int:
     print(f"images: {images or 'none (visuals should be NOT_REVIEWED)'}\n")
     strong_checks, strong_text = await case("strong", STRONG, images, expect_approved=None if images else True)
     weak_checks, weak_text = await case("weak", WEAK, images, expect_approved=False)
-    print("STRONG verdict:\n" + strong_text + "\n\nWEAK verdict:\n" + weak_text + "\n" + "-" * 70)
-    checks = strong_checks + weak_checks
+    inv_checks, inv_text = await case("invented claims", INVENTED, images, expect_approved=False)
+    v = parse_verdict(inv_text)
+    claims = v.posts.fields.get("unsupported claims", "") if v.posts else ""
+    inv_checks.append(("invented claims: listed", "apple watch" in claims.lower() or "oura" in claims.lower()
+                       or "40%" in claims, f"Unsupported Claims: {claims[:160] or 'none'}"))
+    print("STRONG verdict:\n" + strong_text + "\n\nWEAK verdict:\n" + weak_text
+          + "\n\nINVENTED-CLAIMS verdict:\n" + inv_text + "\n" + "-" * 70)
+    checks = strong_checks + weak_checks + inv_checks
     ok = report(checks)
     path = save_evidence("critic", "Critic verification", checks,
-                         {"Strong verdict": strong_text, "Weak verdict": weak_text})
+                         {"Strong verdict": strong_text, "Weak verdict": weak_text,
+                          "Invented-claims verdict": inv_text})
     print(f"saved {path.relative_to(path.parents[1])}")
     return 0 if ok else 1
 

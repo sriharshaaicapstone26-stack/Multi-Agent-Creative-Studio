@@ -88,6 +88,14 @@ def init_vertex_ai():
     print(f"  Staging: {STAGING_BUCKET}")
 
 
+def _required_model() -> str:
+    """No silent fallback: the orchestrator must run the model you tested."""
+    model = os.getenv("GEMINI_MODEL", "").strip()
+    if not model:
+        raise SystemExit("GEMINI_MODEL is not set in .env; refusing to deploy the orchestrator.")
+    return model
+
+
 def deploy_orchestrator(auto_deploy_specialists=False):
     """Deploy using single-stage approach - create with all config at once.
 
@@ -200,7 +208,7 @@ def deploy_orchestrator(auto_deploy_specialists=False):
                 "STRATEGIST_AGENT_URL": STRATEGIST_URL,
                 "CRITIC_AGENT_URL": CRITIC_URL,
                 "PM_AGENT_URL": PM_URL,
-                "GEMINI_MODEL": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+                "GEMINI_MODEL": _required_model(),
                 # Agent Runtime auto-sets GOOGLE_CLOUD_LOCATION to the deployment
                 # region (us-central1), but preview models require "global".
                 # Explicitly override so the orchestrator can reach the model.

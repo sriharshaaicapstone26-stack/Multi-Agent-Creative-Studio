@@ -34,6 +34,9 @@ __AVAILABLE_AGENTS__
 You do not need to paste earlier outputs into your requests: the research, captions, image
 links and critic feedback are attached to each specialist call automatically. Keep your
 request to the instruction itself, e.g. "Write 3 captions; lean on the hydration-streak insight."
+Never add facts the user did not give: no budget, launch date, product features, platforms or
+tools (such as Notion) unless the brief states them. If the plan needs one, ask the specialist
+to state it as an assumption.
 
 If a tool returns "BLOCKED: <reason>", follow the reason; do not retry the same call.
 If a specialist fails (error or empty result), retry that call once; if it fails again, say

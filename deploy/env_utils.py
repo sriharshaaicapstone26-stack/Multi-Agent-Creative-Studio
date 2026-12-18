@@ -63,8 +63,10 @@ def load_env_file(env_path: Path | None = None) -> dict[str, str]:
     return {
         "PROJECT_ID": project_id,
         "REGION": region,
-        "GOOGLE_API_KEY": os.getenv("GOOGLE_API_KEY"),
-        "GEMINI_MODEL": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        # No API key: every agent authenticates with Application Default Credentials.
+        # No model fallback: deploying a different model than the one tested is worse
+        # than failing (validate_required_vars rejects a missing GEMINI_MODEL).
+        "GEMINI_MODEL": os.getenv("GEMINI_MODEL", "").strip(),
     }
 
 
@@ -81,7 +83,7 @@ def validate_required_vars(config: dict[str, str]) -> bool:
     Raises:
         ValueError: If any required variable is missing
     """
-    required = ["PROJECT_ID", "REGION"]
+    required = ["PROJECT_ID", "REGION", "GEMINI_MODEL"]
     missing = [key for key in required if not config.get(key)]
 
     if missing:
