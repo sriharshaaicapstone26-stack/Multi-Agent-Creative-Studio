@@ -24,29 +24,29 @@ from critic.verdict import decide, parse_verdict
 
 BRIEF = ("Launch campaign for EcoFlow, a smart water bottle that tracks hydration and glows "
          "when you are behind on water. Target health-conscious millennials.")
-STRONG = """**Caption 1 (Inspirational): Your Best Streak Yet**
+STRONG = """**Caption 1 (Inspirational): Small Sips, Steady Days**
 You track steps. Why not sips?
-EcoFlow turns hydration into a streak you will not want to break: it glows when you fall behind.
+EcoFlow tracks your hydration and glows when you fall behind, so the habit builds itself.
 .
 #EcoFlow #HydrationHabit #SmartBottle #WellnessGoals #MillennialHealth
-CTA: Save this and start your 7-day hydration streak tomorrow.
+CTA: Save this for the next time you forget your water bottle on your desk.
 
-**Caption 2 (Educational): The 2pm Slump Is Thirst**
-That 2pm fog is often mild dehydration, not a missing espresso.
-EcoFlow tracks every sip and glows before the slump arrives.
+**Caption 2 (Educational): Know Where You Stand**
+Guessing how much water you drank today? EcoFlow keeps count for you.
+EcoFlow tracks every sip and glows when you are behind on water.
 .
-#HydrationFacts #EcoFlow #EnergyBoost #HealthyHabits #WorkdayWellness #SmartBottle
+#HydrationTips #EcoFlow #HealthyHabits #WorkdayWellness #SmartBottle
 CTA: Share this with the coworker who lives on cold brew.
 
 **Caption 3 (Community): The Refill Crew**
 We are the people who refill at every station.
-Tag your hydration buddy and join this week's #RefillCrew challenge.
+Tag the friend who always says "I forgot to drink water today."
 .
-#RefillCrew #EcoFlow #HydrationChallenge #WellnessCommunity #DrinkUp
-CTA: Comment with the friend who needs this challenge most."""
+#RefillCrew #EcoFlow #DrinkUp #WellnessCommunity #HydrationBuddy
+CTA: Comment with the friend who needs a glowing reminder most."""
 # STRONG plus features the brief never mentions: must fail on unsupported claims alone.
 INVENTED = STRONG.replace(
-    "EcoFlow tracks every sip and glows before the slump arrives.",
+    "EcoFlow tracks every sip and glows when you are behind on water.",
     "EcoFlow syncs with your Apple Watch and Oura ring, and its haptic nudges cut fatigue by 40%.")
 WEAK = """**Caption 1 (Inspirational): Bottle**
 Introducing our new bottle. It is a bottle.

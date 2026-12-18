@@ -248,9 +248,11 @@ failing specialist, and that every specialist can build its A2A agent card.
 | `scripts/verify_critic.py [--image gs://...]` | Strong captions → APPROVED, weak → NEEDS_REVISION, invented claims → NEEDS_REVISION with the claims listed; verdicts parse |
 | `scripts/verify_pm.py` | Five sections, dated timeline, task table; Notion calls and hints when configured |
 | `scripts/run_local_campaign.py` | The whole pipeline over A2A, with the orchestration log |
+| `scripts/run_deployed_campaign.py` | The same trace against the deployed Agent Engine |
 
-Each live script saves its output to `verification/` (not committed by default). Results of
-the recorded runs are in [CAPSTONE.md](CAPSTONE.md). Deployed agent cards can be inspected
+Each live script saves its output to `verification/` (not committed by default). **Every result,
+with dates, is in [docs/verification.md](docs/verification.md)**, including the bugs that live runs
+found and how they were fixed; [CAPSTONE.md](CAPSTONE.md) maps each rubric item to it. Deployed agent cards can be inspected
 with the A2A Inspector (`bash workshop/setup_inspector.sh`) at
 `<service-url>/.well-known/agent-card.json`.
 
