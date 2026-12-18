@@ -100,10 +100,54 @@ Lessons:
 - Gemini 3 thinking tokens count against `max_output_tokens`. Too small a cap returns `text=None` with no error. Size every agent's cap with headroom.
 - Since 2026-11-16 the trial credit does not pay for Gemini on Vertex AI: model calls bill to the card. Infra (Cloud Run, GCS, Build, AR, Secret Manager) stays on credit.
 
+## P1-P4 status (code done, live checks pending)
+
+Branches are stacked; each contains the previous: `p0-foundations` -> `p1-strategist` -> `p2-copywriter`
+-> `p3-designer` -> `p4-critic`. Work from `p4-critic`. 81 offline tests pass (`uv run pytest -q`).
+
+| Phase | Agent | Offline | Live check (laptop, costs money) |
+|---|---|---|---|
+| P1 | Brand Strategist | 18 tests | `scripts/verify_strategist.py` (not run) |
+| P2 | Copywriter + Skill | 12 tests | `scripts/verify_copywriter.py` (not run) |
+| P3 | Designer | 17 tests | `scripts/verify_designer.py` (not run; needs bucket) |
+| P4 | Critic + verdict | 34 tests | `scripts/verify_critic.py` (not run) |
+
+Design notes worth knowing:
+- Specialists read the **context envelope** (BRIEF / RESEARCH / CAPTIONS / IMAGES / CRITIC_FEEDBACK) from
+  the message they are sent: over A2A a remote agent does not see the orchestrator's history.
+- Captions are headed `**Caption N (Tone): Title**`, visuals `**Visual N (Caption N): Title**`, so the
+  Critic and orchestrator can address them by number.
+- The Critic's verdict is rebuilt in code (`critic/guard.py`) from the actual review_image results;
+  `verdict.py` is the single, fail-closed grammar, byte-identical in critic/ and creative_director/.
+- Image status is derived from score (>= 7 APPROVED) in code, never from the model's label.
+
+## Morning checklist (owner: Sri Harsha)
+
+Run on the laptop, from the repo root, in this order. Paste back only PASS/FAIL lines and errors.
+
+1. `git fetch origin && git switch p4-critic && uv sync && uv run pytest -q`  (free; expect 81 passed)
+2. `uv run python scripts/verify_strategist.py`  (few rupees)
+3. `uv run python scripts/verify_copywriter.py`  (few rupees)
+4. Create the bucket (approve the small storage cost):
+   `gcloud storage buckets create gs://creative-studio-aicap-26-campaign-images --location=us-central1 --uniform-bucket-level-access --public-access-prevention`
+5. Add to `.env`: `DESIGNER_IMAGE_MODE=placeholder`, then `uv run python scripts/verify_designer.py`  (text only)
+6. Decide: run `DESIGNER_IMAGE_MODE=real uv run python scripts/verify_designer.py` once (3 images, a few rupees each)?
+7. `uv run python scripts/verify_critic.py`  (copy only), then again with `--image <gs://...>` for 1-2
+   URIs printed by step 5 or 6. Placeholder images should come back NEEDS_REVISION.
+8. Decisions for me: merge P0-P4 into `main` (public default branch) now or after P6? Keep `verification/`
+   evidence files out of git (current) or commit selected ones as grading evidence?
+
+Known risks to watch in those runs:
+- `review_image` reads images via Vertex AI (Part.from_uri). If it errors with 403/permission, the Vertex AI
+  service agent needs read access on the bucket; tell me and I'll give the exact IAM command.
+- The year-in-every-search check may fail if the model writes one query without the year; that is a prompt
+  fix, not a code bug.
+- `gemini-3.1-flash-image` availability on `global` is still untested (step 6).
+
 ## Next session: start here
 
-1. Branch `p0-foundations`. Remotes: `origin` = this fork, `upstream` = ANI-IN.
-2. Phase 1: Brand Strategist TODOs (`agents/brand_strategist/agent.py`): research-only instruction, `google_search`, four labelled sections, current year injected at runtime (not hardcoded).
-3. Replace the `GEMINI_MODEL` → `gemini-2.5-flash` fallbacks with a fail-fast config check (gap 3).
-4. P3 cost control: `DESIGNER_IMAGE_MODE=placeholder` uploads a cheap generated PNG to GCS and returns a real `gcs_uri`; `real` calls the image model. Use real only for Designer verification and the demo.
-5. Later: update the claude.ai design doc (credit text + real env var names), merge P0 to `main` once the user OKs.
+1. Read the morning-checklist results, fix anything that failed.
+2. Phase 5: Project Manager (no-Notion text timeline first; Notion MCP branch + handle_notion_error callback).
+3. Phase 6: Creative Director: RemoteA2aAgent + AgentTool per specialist, envelope building, verdict loop
+   via the shared `verdict.py`, revision cap 2, stop unapproved without calling the PM.
+4. Later: update the claude.ai design doc (credit text + real env var names).
