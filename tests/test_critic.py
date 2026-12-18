@@ -236,3 +236,41 @@ def test_real_agent_wiring():
     assert root_agent.before_agent_callback is guard.before_agent
     assert root_agent.after_model_callback is guard.after_model
     assert "{" not in SYSTEM_INSTRUCTION and "}" not in SYSTEM_INSTRUCTION
+
+
+# ---- unsupported product claims (Phase 7) ------------------------------------------------
+
+from critic.verdict import Section as _Section, has_unsupported_claims  # noqa: E402
+
+WITH_CLAIMS = MODEL_SAYS_ALL_GOOD.replace(
+    "- Status: APPROVED\n- What Works: Hooks land.",
+    '- Status: APPROVED\n- Unsupported Claims: Caption 2: "syncs with Apple Watch"\n- What Works: Hooks land.')
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("None", False), ("none.", False), ("N/A", False), ("", False), ("None found", False),
+    ('Caption 2: "syncs with Apple Watch"', True),
+])
+def test_has_unsupported_claims(value, expected):
+    assert has_unsupported_claims(_Section(8, APPROVED, {"unsupported claims": value})) is expected
+
+
+def test_unsupported_claims_force_posts_revision_even_if_model_approved():
+    v = parse_verdict(guard.normalize_verdict(WITH_CLAIMS, [], {}))
+    assert v.posts.status == NEEDS_REVISION and v.posts.score == 6       # was 8/10 APPROVED
+    assert v.posts.fields["issues"].startswith('Unsupported claims: Caption 2: "syncs with Apple Watch"')
+    d = decide(v)
+    assert not d.approved and d.revise_posts and not d.revise_visuals
+
+
+def test_no_claims_keeps_approval_and_renders_field():
+    text = guard.normalize_verdict(MODEL_SAYS_ALL_GOOD, [], {})
+    assert "- Unsupported Claims: None" in text
+    assert decide(parse_verdict(text)).approved
+
+
+def test_instructions_cover_claims():
+    from copywriter.agent import SYSTEM_INSTRUCTION as copy_instr
+    from critic.agent import SYSTEM_INSTRUCTION as critic_instr
+    assert "Do not invent product facts" in copy_instr and "haptics" in copy_instr
+    assert "- Unsupported Claims:" in critic_instr and "score is at most 6" in critic_instr

@@ -34,9 +34,12 @@ if [ -f "$ENV_FILE" ]; then
     set +a
 fi
 
-PROJECT_ID="${GCP_PROJECT_ID:-${PROJECT_ID:-}}"
-REGION="${GCP_REGION:-${LOCATION:-us-central1}}"
+# Same variable names as .env.example (legacy names still accepted).
+PROJECT_ID="${GOOGLE_CLOUD_PROJECT:-${GCP_PROJECT_ID:-${PROJECT_ID:-}}}"
+REGION="${CLOUD_RUN_REGION:-${GCP_REGION:-us-central1}}"
 AGENT_ENGINE_RESOURCE_NAME="${AGENT_ENGINE_RESOURCE_NAME:-}"
+DRY_RUN=false
+[ "${1:-}" = "--dry-run" ] && DRY_RUN=true
 
 echo -e "${RED}=== AI Creative Studio — GCP Teardown ===${NC}\n"
 
@@ -60,12 +63,18 @@ fi
 echo -e "${YELLOW}The following resources will be deleted:${NC}"
 echo -e "  Cloud Run services: brand-strategist, copywriter, designer, critic, project-manager"
 echo -e "  Artifact Registry: cloud-run-source-deploy ($REGION)"
-echo -e "  GCS buckets: gs://${PROJECT_ID}-campaign-images, gs://${PROJECT_ID}-agent-staging, gs://run-sources-${PROJECT_ID}-${REGION}"
+IMAGES_BUCKET="gs://${GCS_IMAGES_BUCKET:-${PROJECT_ID}-campaign-images}"
+echo -e "  Project: $PROJECT_ID   Region: $REGION"
+echo -e "  GCS buckets: ${IMAGES_BUCKET}, gs://${PROJECT_ID}-agent-staging, gs://run-sources-${PROJECT_ID}-${REGION}"
 echo -e "  Secret Manager secrets: notion-token, notion-project-db-id, notion-tasks-db-id (if they exist)"
 if [ -n "$AGENT_ENGINE_RESOURCE_NAME" ]; then
     echo -e "  Agent Engine: $AGENT_ENGINE_RESOURCE_NAME"
 else
     echo -e "  Agent Engine: (AGENT_ENGINE_RESOURCE_NAME not set — will be skipped)"
+fi
+if [ "$DRY_RUN" = true ]; then
+    echo -e "\n${GREEN}Dry run: nothing was deleted.${NC}"
+    exit 0
 fi
 echo -e "\n${RED}This action cannot be undone!${NC}"
 echo -e "${YELLOW}Continue? (yes/no):${NC}"
@@ -101,7 +110,10 @@ echo -e "\n${YELLOW}Deleting Agent Engine...${NC}"
 if [ -z "$AGENT_ENGINE_RESOURCE_NAME" ]; then
     echo -e "  ${YELLOW}AGENT_ENGINE_RESOURCE_NAME not set — skipping Agent Engine deletion${NC}"
 else
-    python3 - <<PYEOF
+    # uv run: vertexai is in the project venv, not the system python3. Values are passed
+    # explicitly because PROJECT_ID/REGION are shell variables, not exported ones.
+    TD_PROJECT="$PROJECT_ID" TD_LOCATION="$REGION" TD_RESOURCE="$AGENT_ENGINE_RESOURCE_NAME" \
+    uv run --project "$(dirname "$0")/.." python - <<'PYEOF'
 import os, sys
 try:
     import vertexai
@@ -109,9 +121,9 @@ except ImportError:
     print("  vertexai not installed — skipping Agent Engine deletion")
     sys.exit(0)
 
-project  = os.environ.get("GCP_PROJECT_ID") or os.environ.get("PROJECT_ID", "")
-location = os.environ.get("GCP_REGION") or os.environ.get("LOCATION", "us-central1")
-resource = os.environ.get("AGENT_ENGINE_RESOURCE_NAME", "")
+project  = os.environ.get("TD_PROJECT", "")
+location = os.environ.get("TD_LOCATION", "us-central1")
+resource = os.environ.get("TD_RESOURCE", "")
 
 if not resource:
     print("  AGENT_ENGINE_RESOURCE_NAME not set — skipping")
@@ -146,7 +158,7 @@ fi
 echo -e "\n${YELLOW}Deleting GCS buckets...${NC}"
 
 for BUCKET in \
-    "gs://${PROJECT_ID}-campaign-images" \
+    "${IMAGES_BUCKET}" \
     "gs://${PROJECT_ID}-agent-staging" \
     "gs://run-sources-${PROJECT_ID}-${REGION}"; do
     if gcloud storage buckets describe "$BUCKET" --project="$PROJECT_ID" &>/dev/null; then

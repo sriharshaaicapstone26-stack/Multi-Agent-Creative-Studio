@@ -258,3 +258,64 @@ def test_real_director_wiring():
     assert tools == "['display_image', 'get_image_links', 'brand_strategist', 'designer', 'critic', 'project_manager']"
     assert callbacks == "before_tool after_tool"
     assert card == "https://s.run.app/.well-known/agent-card.json True"
+
+
+# ---- Phase 7: failures fail closed ------------------------------------------------------
+
+def test_designer_without_images_cannot_reach_review_or_plan():
+    ctx = Ctx()
+    call(ctx, "brand_strategist", "brief"); reply(ctx, "brand_strategist", RESEARCH)
+    call(ctx, "copywriter"); reply(ctx, "copywriter", CAPTIONS)
+    call(ctx, "designer"); reply(ctx, "designer", "Generated: ERROR - quota exceeded")
+    assert "no image links yet" in call(ctx, "critic")[1]["result"]
+    assert "not APPROVED" in call(ctx, "project_manager")[1]["result"]
+
+
+def test_specialist_error_becomes_retry_then_stop():
+    ctx = Ctx()
+    call(ctx, "brand_strategist", "brief")
+    first = o.on_tool_error(Tool("brand_strategist"), {}, ctx, TimeoutError("cold start"))
+    assert first["result"].startswith("ERROR: the brand_strategist call failed (TimeoutError: cold start)")
+    assert "Retry this exact call once." in first["result"]
+    second = o.on_tool_error(Tool("brand_strategist"), {}, ctx, ConnectionError("reset"))
+    assert "Do not retry it" in second["result"] and "NOT APPROVED" in second["result"]
+    assert o.after_tool(Tool("brand_strategist"), {}, ctx, second) is None   # error text is not stored
+    assert ctx.state[o.STATE_KEY]["research"] == ""
+
+
+def test_non_specialist_errors_are_not_swallowed():
+    assert o.on_tool_error(Tool("get_image_links"), {}, Ctx(), RuntimeError("x")) is None
+
+
+def test_full_campaign_survives_a_failing_specialist():
+    class Flaky(BaseLlm):
+        model: str = "flaky"
+        calls: int = 0
+
+        async def generate_content_async(self, llm_request, stream=False):
+            self.calls += 1
+            if self.calls == 1:
+                raise ConnectionError("upstream connect error")
+            yield say(RESEARCH)
+
+    flaky = Flaky()
+    strategist = Agent(name="brand_strategist", model=flaky, instruction="x")
+    director_llm = Scripted(script=[tool_call("brand_strategist", "Launch EcoFlow"),
+                                    tool_call("brand_strategist", "Launch EcoFlow"),
+                                    say("done")], seen=[])
+    director = Agent(name="creative_director", model=director_llm, instruction="x",
+                     tools=[AgentTool(agent=strategist)], before_tool_callback=o.before_tool,
+                     after_tool_callback=o.after_tool, on_tool_error_callback=o.on_tool_error)
+
+    async def go():
+        runner = InMemoryRunner(agent=director, app_name="t")
+        s = await runner.session_service.create_session(app_name="t", user_id="u")
+        async for _ in runner.run_async(user_id="u", session_id=s.id, new_message=types.Content(
+                role="user", parts=[types.Part(text="Launch EcoFlow")])):
+            pass
+        return (await runner.session_service.get_session(app_name="t", user_id="u", session_id=s.id)).state
+
+    c = asyncio.run(go())[o.STATE_KEY]
+    assert c["research"] == RESEARCH                      # the retry succeeded
+    assert c["failures"] == {"brand_strategist": 1}
+    assert any("Retry this exact call once" in t for t in director_llm.seen)

@@ -46,7 +46,11 @@ no research at all, write from the brief alone and add one line at the top:
 
 Ground every caption in the research: use the audience's language and pain points, take an
 angle the competitors leave open, and weave in at most one trending topic per caption.
-Do not invent statistics or claims that are not in the brief or research.
+Do not invent product facts. Mention only features the BRIEF states (or the RESEARCH says this
+product has). Never add integrations with other apps or devices, sensors, alert types (lights,
+vibration, haptics), app features, prices, certifications, health outcomes or statistics that
+are not in the brief or research: the Critic rejects any unsupported claim. Describe benefits
+and feelings instead of inventing specs.
 
 ## Use the skill first
 Before writing, load the `instagram-copywriting` skill, then load its
