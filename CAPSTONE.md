@@ -107,11 +107,11 @@ Branches are stacked; each contains the previous: `p0-foundations` -> `p1-strate
 
 | Phase | Agent | Offline | Live check (laptop, costs money) |
 |---|---|---|---|
-| P1 | Brand Strategist | 18 tests | `scripts/verify_strategist.py` (not run) |
-| P2 | Copywriter + Skill | 12 tests | `scripts/verify_copywriter.py` (not run) |
-| P3 | Designer | 17 tests | `scripts/verify_designer.py` (not run; needs bucket) |
-| P4 | Critic + verdict | 34 tests | `scripts/verify_critic.py` (not run) |
-| P5 | Project Manager | 25 tests | `scripts/verify_pm.py` (not run; text-only unless NOTION_* set) |
+| P1 | Brand Strategist | 18 tests | PASS 2026-12-18: 4 sections, 5/5 queries dated 2026, 4 sources |
+| P2 | Copywriter + Skill | 12 tests | PASS 2026-12-18: 3 distinct tones; load_skill + caption-formulas.md used |
+| P3 | Designer | 17 tests | PASS 2026-12-18 (placeholder mode): 3/3 in bucket, 4:5=1080x1350, 1:1=1080x1080 |
+| P4 | Critic + verdict | 34 tests | PASS 2026-12-18 (copy only): strong 9/10 APPROVED, weak 2/10 NEEDS_REVISION |
+| P5 | Project Manager | 25 tests | PASS 2026-12-18 (text only): dated plan, 10 tasks |
 | P6 | Creative Director | 17 tests incl. a full offline campaign with one revision | local A2A stack: `bash scripts/local_stack.sh start` (cards verified offline) |
 
 Design notes worth knowing:
@@ -132,7 +132,7 @@ Design notes worth knowing:
 
 Run on the laptop, from the repo root, in this order. Paste back only PASS/FAIL lines and errors.
 
-0. BLOCKER (2026-12-18): Gemini on Vertex returns 403 "eligible paid billing account" on every model while the
+0. RESOLVED 2026-12-18 (billing account upgraded; smoke 5/5 after ~1h). Was: Gemini on Vertex returns 403 "eligible paid billing account" on every model while the
    billing account is a free trial. Owner is upgrading to a paid account and lowering the Vertex cap to INR 400.
    Re-run `scripts/smoke_models.py` 5x after ~10 min; continue only at 5/5 PASS. If still 403: support case.
 1. `git fetch origin && git switch p6-creative-director && uv sync && uv run pytest -q`  (free; expect 123 passed)
@@ -158,6 +158,13 @@ Known risks to watch in those runs:
   fix, not a code bug.
 - `gemini-3.1-flash-image` availability on `global` is still untested (step 6).
 - Model catalog lists `gemini-2.5-flash`, but calls return 404 (retired). Listed != usable.
+
+## Findings from live runs (for Phase 7)
+
+- Copywriter invented product features not in brief/research ("syncs with Oura/Apple Watch", "haptic
+  nudges"). Add an unsupported-claims check to the Critic's posts review so it triggers a revision.
+- Not yet live-tested: real image generation (`DESIGNER_IMAGE_MODE=real`), Critic review_image on real
+  images (Vertex reading gs:// URIs), the full A2A campaign (step 7c).
 
 ## Next session: start here
 
