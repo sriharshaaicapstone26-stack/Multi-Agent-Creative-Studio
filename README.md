@@ -98,9 +98,9 @@ agents/
   creative_director/  agent.py, orchestration.py, verdict.py, prompt.py (Agent Engine)
 deploy/               deploy_all_specialists.py, deploy_orchestrator.py, teardown_gcp.sh
 scripts/              smoke_models.py, verify_*.py (live checks), local_stack.sh,
-                      run_local_campaign.py
+                      run_local_campaign.py, run_deployed_campaign.py, lock_agents.sh
 tests/                offline tests (no model calls)
-run_campaign.py       run one campaign against the deployed Agent Engine
+run_campaign.py       starter's minimal runner for the deployed Agent Engine
 CAPSTONE.md           requirements map, decisions, verification log
 ```
 
@@ -186,27 +186,40 @@ bash scripts/local_stack.sh stop
 ## Deploy to Google Cloud
 
 ```bash
-# Five specialists to Cloud Run (sequential; writes *_AGENT_URL into .env)
+# Five specialists to Cloud Run (sequential, about 15-25 min; writes *_AGENT_URL into .env)
 uv run python deploy/deploy_all_specialists.py
 
-# Creative Director to Agent Engine (writes AGENT_ENGINE_ID into .env)
+# Creative Director to Agent Engine (about 5-10 min; writes AGENT_ENGINE_RESOURCE_NAME into .env)
 uv run python deploy/deploy_orchestrator.py --action deploy
 
-# One campaign against the deployed system
-uv run python run_campaign.py
+# One campaign against the deployed system, with the same readable trace as the local run
+uv run python scripts/run_deployed_campaign.py
 ```
 
-The specialist deploy builds each agent from its own folder with its Dockerfile, deploys with
-`PUBLIC_HOST`/`PUBLIC_PORT=443`/`PROTOCOL=https` so the agent cards advertise the right URL,
-grants the Designer's service account write access to the bucket, and, if `NOTION_*` is set,
-stores the Notion values in Secret Manager and injects them into the Project Manager.
+What the deploy does:
 
-> Status: the deploy path is being verified (Phase 8 in [CAPSTONE.md](CAPSTONE.md)). Known
-> item: `DESIGNER_IMAGE_MODE=cached` additionally needs object read/list access for the
-> Designer's service account; `real` and `placeholder` need only the create access the script grants.
+- **Builds** each specialist from its own folder. The image installs `requirements.lock`, the exact
+  versions the local tests ran (regenerate with `scripts/lock_agents.sh`; `tests/test_deploy_config.py`
+  fails if they drift). `.gcloudignore` keeps `.env` files out of the upload.
+- **Runs** each service with `PUBLIC_HOST`/`PUBLIC_PORT=443`/`PROTOCOL=https`, so the agent card
+  advertises its real URL; a 600 s request timeout (three images or three reviews fit); at most 2 instances.
+- **Grants** bucket access to the services' account: the Designer gets create + read/list (read/list is
+  for `cached` mode), the Critic gets read.
+- **Deploys** the Director to Agent Engine with the same pinned versions, then lets the Agent Engine
+  service agent sign image links as the compute service account, so `get_image_links` returns
+  signed HTTPS links that open in a browser for 1 hour.
+- **Notion (optional):** if `NOTION_*` is set, the values go to Secret Manager and are injected into
+  the Project Manager; they never appear in env vars or images.
 
-The specialists are deployed with `--allow-unauthenticated` so the orchestrator can fetch
-their agent cards. Anyone with a URL can then trigger model calls: tear down after demos.
+The Designer deploys with the `DESIGNER_IMAGE_MODE` in `.env`. Switch it later without rebuilding:
+
+```bash
+gcloud run services update designer --region us-central1 --update-env-vars DESIGNER_IMAGE_MODE=real
+```
+
+The specialists are deployed with `--allow-unauthenticated` so the orchestrator and the A2A
+Inspector can fetch their agent cards. Anyone with a URL can then trigger model calls; the
+2-instance cap limits that, and you should tear down after the demo.
 
 ## Verification
 

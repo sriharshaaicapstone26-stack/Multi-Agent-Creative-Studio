@@ -1,0 +1,9 @@
+# Keep secrets and local caches out of the Cloud Run source upload.
+.env
+.env.*
+!.env.example
+*-key.json
+__pycache__/
+*.pyc
+.venv/
+.adk/

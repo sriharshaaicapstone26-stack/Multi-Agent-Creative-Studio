@@ -175,6 +175,19 @@ Known risks to watch in those runs:
   `APPROVED (code): True`, images 3, planned True. This is the claims rule and the revision loop working live.
   Evidence: `verification/campaign-20261218-135628.md` (laptop; gitignored).
 
+## Phase 8 (deploy) prep, 2026-12-18
+
+- Specialist images install `requirements.lock` (pinned from root uv.lock via `scripts/lock_agents.sh`);
+  no gcc/curl; designer's stale uv.lock removed; `.gcloudignore`/`.dockerignore` exclude `.env*`.
+  Verified offline: each agent starts from a copy of its own folder with the pinned deps and serves
+  its A2A card (5/5). `tests/test_deploy_config.py` guards the pins.
+- Cloud Run: timeout 300 -> 600 s (matches RemoteA2aAgent), max instances 10 -> 2.
+- Bucket IAM: designer objectCreator + objectViewer, critic objectViewer (compute SA).
+- Agent Engine: requirements pinned to tested versions; Agent Engine service agent gets Token Creator on
+  the compute SA so get_image_links signs; deploy refuses if a `.env` is inside creative_director/.
+- `scripts/run_deployed_campaign.py`: local-style trace against the deployed engine; evidence file.
+- Pending: run on the laptop (billable), A2A Inspector check, deployed campaign result.
+
 ## Findings from live runs (input to Phase 7)
 
 - Copywriter invented product features not in brief/research ("syncs with Oura/Apple Watch", "haptic
