@@ -103,7 +103,7 @@ Lessons:
 ## P1-P6 status (code done, live checks pending)
 
 Branches are stacked; each contains the previous: `p0-foundations` -> `p1-strategist` -> `p2-copywriter`
--> `p3-designer` -> `p4-critic` -> `p5-project-manager` -> `p6-creative-director` -> `p7-hardening`. Work from `p7-hardening`. 142 offline tests pass (`uv run pytest -q`).
+-> `p3-designer` -> `p4-critic` -> `p5-project-manager` -> `p6-creative-director` -> `p7-hardening` -> `p8-deploy`, all merged to `main`. Work from `main`. 142 offline tests pass (`uv run pytest -q`).
 
 | Phase | Agent | Offline | Live check (laptop, costs money) |
 |---|---|---|---|
@@ -135,7 +135,7 @@ Run on the laptop, from the repo root, in this order. Paste back only PASS/FAIL 
 0. RESOLVED 2026-12-18 (billing account upgraded; smoke 5/5 after ~1h). Was: Gemini on Vertex returns 403 "eligible paid billing account" on every model while the
    billing account is a free trial. Owner is upgrading to a paid account and lowering the Vertex cap to INR 400.
    Re-run `scripts/smoke_models.py` 5x after ~10 min; continue only at 5/5 PASS. If still 403: support case.
-1. `git fetch origin && git switch p7-hardening && uv sync && uv run pytest -q`  (free; expect 136 passed)
+1. `git fetch origin && git switch main && git pull && uv sync && uv run pytest -q`  (free; expect 142 passed)
 2. `uv run python scripts/verify_strategist.py`  (few rupees)
 3. `uv run python scripts/verify_copywriter.py`  (few rupees)
 4. Create the bucket (approve the small storage cost):
