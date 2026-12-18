@@ -149,8 +149,16 @@ def next_step(c: dict) -> str:
 
 # ---- ADK callbacks --------------------------------------------------------------------
 
+COUNTERS = ("failed_reviews", "unparseable_reviews")
+
+
 def _campaign(state) -> dict:
-    return dict(state.get(STATE_KEY) or new_campaign())
+    c = dict(state.get(STATE_KEY) or new_campaign())
+    # Agent Engine's session store returns JSON numbers as floats (1 -> 1.0).
+    for key in COUNTERS:
+        c[key] = int(c.get(key) or 0)
+    c["failures"] = {k: int(v) for k, v in (c.get("failures") or {}).items()}
+    return c
 
 
 def before_tool(tool, args: dict, tool_context) -> Optional[dict]:
@@ -160,10 +168,15 @@ def before_tool(tool, args: dict, tool_context) -> Optional[dict]:
     c = _campaign(tool_context.state)
     llm_request = str(args.get("request", ""))
     if name == "brand_strategist" and (c["research"] or c["brief"] != llm_request):
-        # Research starts a new campaign; retrying the same brief after an error does not
-        # (it keeps the failure count, so a broken strategist cannot be retried forever).
-        c = new_campaign(brief=llm_request)
+        # Research starts a new campaign. Before any research exists, a strategist call is a
+        # retry (the model may reword the brief): keep the failure count and the log, so a
+        # broken strategist cannot be retried forever.
+        carry = {} if c["research"] else {"failures": c["failures"], "log": c["log"]}
+        c = {**new_campaign(brief=llm_request), **carry}
     reason = gate(name, c)
+    if not reason and c["failures"].get(name, 0) >= MAX_ATTEMPTS_PER_SPECIALIST:
+        reason = (f"{name} already failed {c['failures'][name]} times. Do not call it again; deliver "
+                  "what you have, marked NOT APPROVED, and say which step failed.")
     if reason:
         c["log"] = c["log"] + [f"blocked {name}: {reason}"]
         tool_context.state[STATE_KEY] = c
@@ -190,6 +203,10 @@ def after_tool(tool, args: dict, tool_context, tool_response: Any) -> Optional[d
     if text.startswith(("BLOCKED:", "ERROR:")):
         return None
     c = _campaign(tool_context.state)
+    if not text.strip():
+        # An unreachable or crashed remote agent does not raise: RemoteA2aAgent yields an
+        # error event with no content and AgentTool returns "". Count it as a failure.
+        return _failure(name, c, tool_context, "empty result (remote agent unreachable or failed)")
     if name == "brand_strategist":
         c["research"] = text
     elif name == "copywriter":
@@ -229,11 +246,14 @@ def on_tool_error(tool, args: dict, tool_context, error: Exception) -> Optional[
     name = getattr(tool, "name", "")
     if name not in SPECIALISTS:
         return None  # let other tool errors surface as usual
-    c = _campaign(tool_context.state)
+    return _failure(name, _campaign(tool_context.state), tool_context,
+                    f"{type(error).__name__}: {str(error)[:200]}")
+
+
+def _failure(name: str, c: dict, tool_context, detail: str) -> dict:
     failures = dict(c.get("failures", {}))
     failures[name] = failures.get(name, 0) + 1
     c["failures"] = failures
-    detail = f"{type(error).__name__}: {str(error)[:200]}"
     if failures[name] < MAX_ATTEMPTS_PER_SPECIALIST:
         advice = "Retry this exact call once."
     else:

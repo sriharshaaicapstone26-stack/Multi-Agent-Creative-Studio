@@ -46,8 +46,10 @@ from vertexai import Client, agent_engines
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-# Load environment variables
-load_dotenv()
+# Load environment variables. .env is the source of truth for a deploy: override=True so a
+# stale shell export (e.g. `source .local-stack.env` -> localhost URLs) cannot leak into the
+# deployed orchestrator.
+load_dotenv(project_root / ".env", override=True)
 
 # Configuration
 # CLOUD_RUN_REGION / GCP_REGION: real GCP region for Agent Runtime and Cloud Run.
@@ -183,6 +185,16 @@ def deploy_orchestrator(auto_deploy_specialists=False):
     print("\nAttempting to create AND deploy in ONE step...")
     print("This will help us understand if single-stage deployment works,")
     print("or what specific error occurs that requires two-stage approach.")
+
+    # The orchestrator runs in Google Cloud: every specialist URL must be a deployed https URL.
+    urls = {"STRATEGIST_AGENT_URL": STRATEGIST_URL, "COPYWRITER_AGENT_URL": COPYWRITER_URL,
+            "DESIGNER_AGENT_URL": DESIGNER_URL, "CRITIC_AGENT_URL": CRITIC_URL, "PM_AGENT_URL": PM_URL}
+    bad = {k: v or "(not set)" for k, v in urls.items()
+           if not v.startswith("https://") or "localhost" in v or "127.0.0.1" in v}
+    if bad:
+        raise SystemExit("Refusing to deploy: these specialist URLs are not deployed https URLs:\n  "
+                         + "\n  ".join(f"{k}={v}" for k, v in bad.items())
+                         + "\nRun deploy/deploy_all_specialists.py (it writes them to .env).")
 
     init_vertex_ai()
 

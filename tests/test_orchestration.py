@@ -319,3 +319,41 @@ def test_full_campaign_survives_a_failing_specialist():
     assert c["research"] == RESEARCH                      # the retry succeeded
     assert c["failures"] == {"brand_strategist": 1}
     assert any("Retry this exact call once" in t for t in director_llm.seen)
+
+
+# ---- Phase 8: what the first deployed run showed ------------------------------------------
+
+def test_empty_results_count_as_failures_even_when_the_brief_is_reworded():
+    # Deployed run: the strategist URL was unreachable, RemoteA2aAgent returned "" (no
+    # exception), and the model kept re-calling with reworded briefs, 9 times.
+    ctx = Ctx()
+    assert call(ctx, "brand_strategist", "Launch EcoFlow")[1] is None
+    first = o.after_tool(Tool("brand_strategist"), {}, ctx, "")
+    assert first["result"].startswith("ERROR: the brand_strategist call failed (empty result")
+    assert "Retry this exact call once." in first["result"]
+    assert call(ctx, "brand_strategist", "Launch campaign: EcoFlow bottle")[1] is None   # reworded retry
+    second = o.after_tool(Tool("brand_strategist"), {}, ctx, "   ")
+    assert "Do not retry it" in second["result"]
+    third = call(ctx, "brand_strategist", "EcoFlow launch, millennials")[1]
+    assert third["result"].startswith("BLOCKED: brand_strategist already failed 2 times")
+    c = ctx.state[o.STATE_KEY]
+    assert c["failures"] == {"brand_strategist": 2} and c["research"] == ""
+    assert sum(x == "called brand_strategist" for x in c["log"]) == 2
+
+
+def test_new_research_still_starts_a_fresh_campaign():
+    ctx = Ctx()
+    call(ctx, "brand_strategist", "brief"); o.after_tool(Tool("brand_strategist"), {}, ctx, "")
+    call(ctx, "brand_strategist", "brief"); reply(ctx, "brand_strategist", RESEARCH)
+    call(ctx, "brand_strategist", "another product")       # a new campaign after real research
+    c = ctx.state[o.STATE_KEY]
+    assert c["failures"] == {} and c["brief"] == "another product"
+
+
+def test_counters_read_back_as_floats_are_ints_again():
+    ctx = Ctx()
+    ctx.state[o.STATE_KEY] = {**o.new_campaign(brief="b"), "failed_reviews": 1.0,
+                              "unparseable_reviews": 0.0, "failures": {"copywriter": 1.0}}
+    c = o._campaign(ctx.state)
+    assert c["failed_reviews"] == 1 and isinstance(c["failed_reviews"], int)
+    assert c["failures"] == {"copywriter": 1} and isinstance(c["failures"]["copywriter"], int)

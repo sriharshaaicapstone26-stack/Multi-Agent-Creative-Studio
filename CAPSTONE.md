@@ -186,7 +186,19 @@ Known risks to watch in those runs:
 - Agent Engine: requirements pinned to tested versions; Agent Engine service agent gets Token Creator on
   the compute SA so get_image_links signs; deploy refuses if a `.env` is inside creative_director/.
 - `scripts/run_deployed_campaign.py`: local-style trace against the deployed engine; evidence file.
-- Pending: run on the laptop (billable), A2A Inspector check, deployed campaign result.
+- **Deployed 2026-12-18 (laptop):** 5/5 Cloud Run services built and serve their cards at https URLs;
+  bucket roles granted; Agent Engine created; signing grant applied.
+- **First deployed campaign failed, two findings:**
+  1. The Director was deployed with `localhost` specialist URLs: the shell still had
+     `.local-stack.env` exported and `load_dotenv()` does not override existing env vars. Fix: the
+     deploy loads `.env` with `override=True` and refuses any specialist URL that is not https.
+  2. An unreachable specialist does not raise: RemoteA2aAgent yields an error event with no content
+     and AgentTool returns "". The P7 retry limit (on_tool_error) never fired, and because the model
+     reworded the brief each time, every strategist call reset the campaign: 9 calls in 25 s. Fix:
+     an empty result counts as a failure; failures and log survive strategist retries until research
+     exists; a third call after 2 failures is BLOCKED in code. Also: Agent Engine's session store
+     returns counters as floats (0.0), now coerced to int. Regression tests added.
+- Pending: redeploy the Director, deployed campaign (placeholder, then real), A2A Inspector check.
 
 ## Findings from live runs (input to Phase 7)
 
