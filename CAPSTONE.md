@@ -31,7 +31,7 @@ Code lives at the repo root (moved from `workshop/starter/` in P0; upstream docs
 
 - [x] All five specialists serve a valid agent card at `/.well-known/agent-card.json`
 - [x] No specialist logic in the orchestrator (only `RemoteA2aAgent` wrappers)
-- [x] Each deployed card inspected with the A2A Inspector (screenshot) (docs/images/a2a-inspector-critic.png)
+- [x] Each deployed card inspected with the A2A Inspector (screenshot): 5/5 cards, HTTP 200, "No problems"; evidence in `docs/a2a/` (cards, table, one screenshot per agent)
 
 ## 4. Image generation (15%) — `agents/designer/image_gen_tool.py`
 
