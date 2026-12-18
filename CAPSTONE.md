@@ -168,17 +168,27 @@ Known risks to watch in those runs:
 - Teardown reads GOOGLE_CLOUD_PROJECT / CLOUD_RUN_REGION / GCS_IMAGES_BUCKET, runs vertexai via uv, `--dry-run`.
 - Deploy: no GOOGLE_API_KEY, no model fallbacks (refuses to deploy without GEMINI_MODEL).
 - Full local A2A campaign (placeholder images) passed 2026-12-18: 2 revision rounds, cap, NOT APPROVED, no plan.
+- **Full local A2A campaign with real images passed 2026-12-18 (375 s):** strategist -> copywriter ->
+  designer (3 real images) -> critic: posts 6/10 NEEDS_REVISION, `Unsupported Claims: "Drink 16oz within 30
+  minutes of light exposure", "Reduce intake 2 hours before sleep" (Caption 2)` -> copywriter revised Caption 2
+  only -> critic 9/10 APPROVED -> project_manager -> get_image_links. Final: APPROVED after 1 revision round,
+  `APPROVED (code): True`, images 3, planned True. This is the claims rule and the revision loop working live.
+  Evidence: `verification/campaign-20261218-135628.md` (laptop; gitignored).
 
 ## Findings from live runs (input to Phase 7)
 
 - Copywriter invented product features not in brief/research ("syncs with Oura/Apple Watch", "haptic
   nudges"). Add an unsupported-claims check to the Critic's posts review so it triggers a revision.
-- Not yet live-tested: real image generation (`DESIGNER_IMAGE_MODE=real`), Critic review_image on real
-  images (Vertex reading gs:// URIs), the full A2A campaign (step 7c).
+- Real-image run (2026-12-18): the Director's request to the PM invented "Budget: $15,000. Include Notion
+  sync." (not in the brief). Fixed in `prompt.py`: never add budget, dates, features or tools the brief
+  doesn't state; ask the specialist to label them as assumptions.
+- Locally, `get_image_links` returns plain storage.googleapis.com URLs (no SIGNING_SERVICE_ACCOUNT), which
+  don't open because the bucket is private. Expected: on Cloud Run / Agent Engine it signs with the service
+  account (needs `roles/iam.serviceAccountTokenCreator` on itself). Check in Phase 8.
 
 ## Next session: start here
 
-1. Read the morning-checklist results, fix anything that failed.
-3. Phase 7/8: harden from live-run findings, then deploy (Cloud Run + Agent Engine), bucket IAM for
+1. Live checks and the real-image campaign all passed (2026-12-18).
+3. Phase 8: harden from live-run findings, then deploy (Cloud Run + Agent Engine), bucket IAM for
    Designer/Critic service accounts, README, demo.
 4. Later: update the claude.ai design doc (credit text + real env var names).
