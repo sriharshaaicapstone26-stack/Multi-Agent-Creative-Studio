@@ -137,3 +137,7 @@ smoke_image.png
 
 # Local verification outputs (may contain model text; review before committing)
 verification/
+
+# Local A2A stack (scripts/local_stack.sh)
+.local-stack/
+.local-stack.env

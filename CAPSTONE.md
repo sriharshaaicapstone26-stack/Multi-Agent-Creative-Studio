@@ -100,20 +100,26 @@ Lessons:
 - Gemini 3 thinking tokens count against `max_output_tokens`. Too small a cap returns `text=None` with no error. Size every agent's cap with headroom.
 - Since 2026-11-16 the trial credit does not pay for Gemini on Vertex AI: model calls bill to the card. Infra (Cloud Run, GCS, Build, AR, Secret Manager) stays on credit.
 
-## P1-P5 status (code done, live checks pending)
+## P1-P6 status (code done, live checks pending)
 
 Branches are stacked; each contains the previous: `p0-foundations` -> `p1-strategist` -> `p2-copywriter`
--> `p3-designer` -> `p4-critic` -> `p5-project-manager`. Work from `p5-project-manager`. 106 offline tests pass (`uv run pytest -q`).
+-> `p3-designer` -> `p4-critic` -> `p5-project-manager` -> `p6-creative-director`. Work from `p6-creative-director`. 123 offline tests pass (`uv run pytest -q`).
 
 | Phase | Agent | Offline | Live check (laptop, costs money) |
 |---|---|---|---|
-| P1 | Brand Strategist | 18 tests | `scripts/verify_strategist.py` (not run) |
-| P2 | Copywriter + Skill | 12 tests | `scripts/verify_copywriter.py` (not run) |
-| P3 | Designer | 17 tests | `scripts/verify_designer.py` (not run; needs bucket) |
-| P4 | Critic + verdict | 34 tests | `scripts/verify_critic.py` (not run) |
-| P5 | Project Manager | 25 tests | `scripts/verify_pm.py` (not run; text-only unless NOTION_* set) |
+| P1 | Brand Strategist | 18 tests | PASS 2026-12-18: 4 sections, 5/5 queries dated 2026, 4 sources |
+| P2 | Copywriter + Skill | 12 tests | PASS 2026-12-18: 3 distinct tones; load_skill + caption-formulas.md used |
+| P3 | Designer | 17 tests | PASS 2026-12-18 (placeholder mode): 3/3 in bucket, 4:5=1080x1350, 1:1=1080x1080 |
+| P4 | Critic + verdict | 34 tests | PASS 2026-12-18 (copy only): strong 9/10 APPROVED, weak 2/10 NEEDS_REVISION |
+| P5 | Project Manager | 25 tests | PASS 2026-12-18 (text only): dated plan, 10 tasks |
+| P6 | Creative Director | 17 tests incl. a full offline campaign with one revision | local A2A stack: `bash scripts/local_stack.sh start` (cards verified offline) |
 
 Design notes worth knowing:
+- Orchestration rules live in code (`creative_director/orchestration.py`): the envelope is rebuilt from
+  session state before every specialist call; out-of-order calls, revising an approved part, going past
+  the 2-round cap and planning an unapproved campaign return `BLOCKED: <reason>`.
+- Agent `instruction` must be a plain string (the A2A card builder reads it); per-request text such as
+  today's date goes in a `before_model_callback`. `tests/test_agent_cards.py` guards this.
 - Specialists read the **context envelope** (BRIEF / RESEARCH / CAPTIONS / IMAGES / CRITIC_FEEDBACK) from
   the message they are sent: over A2A a remote agent does not see the orchestrator's history.
 - Captions are headed `**Caption N (Tone): Title**`, visuals `**Visual N (Caption N): Title**`, so the
@@ -126,10 +132,10 @@ Design notes worth knowing:
 
 Run on the laptop, from the repo root, in this order. Paste back only PASS/FAIL lines and errors.
 
-0. BLOCKER (2026-12-18): Gemini on Vertex returns 403 "eligible paid billing account" on every model while the
+0. RESOLVED 2026-12-18 (billing account upgraded; smoke 5/5 after ~1h). Was: Gemini on Vertex returns 403 "eligible paid billing account" on every model while the
    billing account is a free trial. Owner is upgrading to a paid account and lowering the Vertex cap to INR 400.
    Re-run `scripts/smoke_models.py` 5x after ~10 min; continue only at 5/5 PASS. If still 403: support case.
-1. `git fetch origin && git switch p5-project-manager && uv sync && uv run pytest -q`  (free; expect 106 passed)
+1. `git fetch origin && git switch p6-creative-director && uv sync && uv run pytest -q`  (free; expect 123 passed)
 2. `uv run python scripts/verify_strategist.py`  (few rupees)
 3. `uv run python scripts/verify_copywriter.py`  (few rupees)
 4. Create the bucket (approve the small storage cost):
@@ -139,6 +145,9 @@ Run on the laptop, from the repo root, in this order. Paste back only PASS/FAIL 
 7. `uv run python scripts/verify_critic.py`  (copy only), then again with `--image <gs://...>` for 1-2
    URIs printed by step 5 or 6. Placeholder images should come back NEEDS_REVISION.
 7b. `uv run python scripts/verify_pm.py`  (pennies; text-only plan)
+7c. Full local campaign over A2A: `bash scripts/local_stack.sh start`, then in another terminal
+    `source .local-stack.env && uv run adk web agents`, pick creative_director, send the EcoFlow brief.
+    Stop with `bash scripts/local_stack.sh stop`.
 8. Decisions for me: merge P0-P4 into `main` (public default branch) now or after P6? Keep `verification/`
    evidence files out of git (current) or commit selected ones as grading evidence?
 
@@ -150,9 +159,16 @@ Known risks to watch in those runs:
 - `gemini-3.1-flash-image` availability on `global` is still untested (step 6).
 - Model catalog lists `gemini-2.5-flash`, but calls return 404 (retired). Listed != usable.
 
+## Findings from live runs (for Phase 7)
+
+- Copywriter invented product features not in brief/research ("syncs with Oura/Apple Watch", "haptic
+  nudges"). Add an unsupported-claims check to the Critic's posts review so it triggers a revision.
+- Not yet live-tested: real image generation (`DESIGNER_IMAGE_MODE=real`), Critic review_image on real
+  images (Vertex reading gs:// URIs), the full A2A campaign (step 7c).
+
 ## Next session: start here
 
 1. Read the morning-checklist results, fix anything that failed.
-3. Phase 6: Creative Director: RemoteA2aAgent + AgentTool per specialist, envelope building, verdict loop
-   via the shared `verdict.py`, revision cap 2, stop unapproved without calling the PM.
+3. Phase 7/8: harden from live-run findings, then deploy (Cloud Run + Agent Engine), bucket IAM for
+   Designer/Critic service accounts, README, demo.
 4. Later: update the claude.ai design doc (credit text + real env var names).

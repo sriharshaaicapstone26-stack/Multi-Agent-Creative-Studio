@@ -24,11 +24,12 @@ DESCRIPTION = (
     "returns four labelled research sections. Never writes captions, copy or designs."
 )
 
-# Kept as a template (not an f-string) so the date is filled in per request.
-# Plain-string instructions in ADK also treat {braces} as session-state
-# placeholders; returning the text from a function bypasses that injection.
-_INSTRUCTION_TEMPLATE = """You are the Brand Strategist in a multi-agent creative studio that builds Instagram campaigns.
-Today's date is {today}. The current year is {year}.
+# The instruction is plain text (the A2A agent-card builder reads it as a string, so it
+# cannot be a function) and contains no braces (ADK would treat {name} as a state
+# placeholder). Today's date is added on every model request by add_date_context, so a
+# long-running Cloud Run container never searches with last year's date.
+INSTRUCTION = """You are the Brand Strategist in a multi-agent creative studio that builds Instagram campaigns.
+The current date and year are given at the end of these instructions.
 
 ## Your job: research only
 Given a campaign brief (product, brand, target audience), use the google_search tool to gather
@@ -36,11 +37,11 @@ fresh, factual research that the Copywriter and Designer will build on later.
 
 ## Research steps
 1. Audience: search for the target audience's motivations, pain points, habits and Instagram
-   behaviour. Include "{year}" in every search query so results are current.
+   behaviour. Include the current year in every search query so results are current.
 2. Competitors: identify 2-3 real competitor brands in the category and what angle each one
    takes on Instagram (positioning, tone, recurring content themes).
-3. Trends: identify 3-5 trending topics, formats or conversations in this category in {year}.
-4. Prefer sources from {year} and {prev_year}. If you can only find older information, say so.
+3. Trends: identify 3-5 trending topics, formats or conversations in this category this year.
+4. Prefer sources from this year and last year. If you can only find older information, say so.
 
 ## Hard limits
 - DO NOT write captions, slogans, hooks, ad copy, hashtag sets or calls to action.
@@ -72,21 +73,30 @@ before or after them except an optional one-line assumptions note at the very to
 Keep the whole response under 450 words."""
 
 
-def build_instruction(_ctx: ReadonlyContext | None = None) -> str:
-    """ADK InstructionProvider: called on every model request, so the date never goes stale."""
+def date_context() -> str:
     today = datetime.date.today()
-    return _INSTRUCTION_TEMPLATE.format(
-        today=today.strftime("%B %d, %Y"),
-        year=today.year,
-        prev_year=today.year - 1,
-    )
+    return (f"Today's date is {today.strftime('%B %d, %Y')}. The current year is {today.year}. "
+            f'Include "{today.year}" in every search query; prefer sources from {today.year} '
+            f"and {today.year - 1}.")
+
+
+def add_date_context(callback_context, llm_request) -> None:
+    """before_model_callback: append today's date to every model request."""
+    llm_request.append_instructions([date_context()])
+    return None
+
+
+def build_instruction(_ctx: ReadonlyContext | None = None) -> str:
+    """The full instruction as the model sees it (static text + today's date)."""
+    return INSTRUCTION + "\n\n" + date_context()
 
 
 root_agent = Agent(
     name="brand_strategist",
     model=required("GEMINI_MODEL"),
     description=DESCRIPTION,
-    instruction=build_instruction,
+    instruction=INSTRUCTION,
+    before_model_callback=add_date_context,
     tools=[google_search],
     generate_content_config=GENERATE_CONTENT_CONFIG,
 )

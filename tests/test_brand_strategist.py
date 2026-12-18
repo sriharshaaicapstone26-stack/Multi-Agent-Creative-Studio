@@ -89,7 +89,7 @@ def _import_agent(env_overrides: dict[str, str]) -> subprocess.CompletedProcess:
         "from brand_strategist import agent as a;"
         "print(a.root_agent.name, a.root_agent.model,"
         " [getattr(t, 'name', type(t).__name__) for t in a.root_agent.tools],"
-        " callable(a.root_agent.instruction))"
+        " a.root_agent.before_model_callback.__name__)"
     )
     return subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
                           capture_output=True, text=True, timeout=120)
@@ -101,7 +101,7 @@ def test_agent_wiring_uses_env_model_and_google_search():
     out = p.stdout.strip().splitlines()[-1]
     assert out.startswith("brand_strategist model-from-env")
     assert "google_search" in out
-    assert out.endswith("True")  # instruction is a provider function
+    assert out.endswith("add_date_context")  # today's date is appended per request
 
 
 def test_missing_model_fails_fast():
