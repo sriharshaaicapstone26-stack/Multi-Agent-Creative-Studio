@@ -198,7 +198,11 @@ Known risks to watch in those runs:
      an empty result counts as a failure; failures and log survive strategist retries until research
      exists; a third call after 2 failures is BLOCKED in code. Also: Agent Engine's session store
      returns counters as floats (0.0), now coerced to int. Regression tests added.
-- Pending: redeploy the Director, deployed campaign (placeholder, then real), A2A Inspector check.
+- **Deployed campaign passed (placeholder images), 2026-12-18, 288 s:** Agent Engine -> 5 Cloud Run
+  agents over A2A. Round 1: posts 6/10 (claims "medical-grade", "cortisol") + visuals 1/10 -> copywriter
+  and designer; round 2: visuals only -> designer; cap reached -> NOT APPROVED, PM not called;
+  get_image_links signed=True. Owner-aware revisions, cap and signing all verified in the cloud.
+- Pending: deployed campaign with real images (demo), optional A2A Inspector check.
 
 ## Findings from live runs (input to Phase 7)
 

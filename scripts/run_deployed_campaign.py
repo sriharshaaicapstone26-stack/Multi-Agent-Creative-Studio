@@ -73,7 +73,7 @@ async def main_async(brief: str) -> int:
     status = next((ln for ln in final.splitlines() if ln.strip()), "(no final answer)")
     history = re.search(r"\*\*Revision history:\*\*(.*?)(?:\n\*\*|\Z)", final, re.S | re.I)
     print(f"STATUS LINE: {status}")
-    print(f"APPROVED (code): {c.get('approved')}   failed reviews: {c.get('failed_reviews')}   "
+    print(f"APPROVED (code): {c.get('approved')}   failed reviews: {int(c.get('failed_reviews') or 0)}   "
           f"images: {len(c.get('images', []))}   planned: {bool(c.get('plan'))}")
     print("REVISION HISTORY:" + (history.group(1).rstrip() if history else " (section missing)"))
     print("ORCHESTRATION LOG:\n  " + "\n  ".join(c.get("log", [])))
