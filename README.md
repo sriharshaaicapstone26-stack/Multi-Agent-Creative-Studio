@@ -13,6 +13,7 @@ orchestrates them.
 ## Contents
 
 - [How it works](#how-it-works)
+- [Demo](#demo)
 - [What this implementation adds](#what-this-implementation-adds)
 - [Repository layout](#repository-layout)
 - [Setup](#setup)
@@ -53,6 +54,10 @@ flowchart LR
 **Pipeline:** brief → Strategist → Copywriter → Designer → Critic → (revise Copywriter and/or
 Designer, re-review, at most 2 rounds) → Project Manager → campaign. Only an `APPROVED`
 campaign is planned; after 2 failed revision rounds it is returned as `NOT APPROVED`.
+
+## Demo
+
+Full run on the deployed system (Agent Engine plus 5 Cloud Run agents, real Gemini images): the Critic rejects a visual (6/10), the Designer fixes it, and the campaign is APPROVED after 1 revision round (3 min 20 s). Video: https://drive.google.com/file/d/1STxKcTAPn80pFZAO_bUJ4hsuBeyYicWW/view?usp=sharing
 
 ## What this implementation adds
 
