@@ -5,7 +5,6 @@ import shutil
 
 from dotenv import load_dotenv
 from google.adk.agents import Agent
-from google.adk.agents.readonly_context import ReadonlyContext
 
 try:
     from .retry import GENERATE_CONTENT_CONFIG
@@ -29,7 +28,7 @@ DESCRIPTION = (
 )
 
 _BASE = """You are the Project Manager in a multi-agent creative studio that builds Instagram campaigns.
-Today's date is __TODAY__. Start every timeline from today.
+Today's date is given at the end of these instructions. Start every timeline from today.
 
 ## Your inputs
 One message from the Creative Director with labelled sections: BRIEF, CAPTIONS, IMAGES
@@ -63,12 +62,12 @@ exactly these approved captions and visuals; refer to them as Caption N / Visual
 - Date: checkpoint
 
 **Notion Status:**
-__NOTION_STATUS__
+See "Notion status rule" at the end of these instructions.
 """
 
-_NO_NOTION = "Write exactly: Notion not configured - text timeline only."
+_NO_NOTION = "Notion status rule: write exactly: Notion not configured - text timeline only."
 
-_NOTION = """One line: "Project and N tasks created in Notion" with the project page URL, or what failed.
+_NOTION = """Notion status rule: one line, "Project and N tasks created in Notion" with the project page URL, or what failed.
 
 ## Notion (optional sync, after you have planned)
 Projects database ID: __PROJECT_DB__
@@ -97,21 +96,27 @@ def notion_config() -> tuple[str, str, str] | None:
     return (token, project_db, tasks_db) if token and project_db and tasks_db else None
 
 
-def get_system_instruction(project_database_id=None, tasks_database_id=None) -> str:
-    """Build the instruction. Placeholders are replaced, not str.format'ed, because the
-    Notion rules contain literal JSON braces."""
+def dynamic_context(project_database_id=None, tasks_database_id=None) -> str:
+    """Per-request part: today's date and the Notion rules (which contain JSON braces)."""
     notion = (_NOTION.replace("__PROJECT_DB__", project_database_id)
               .replace("__TASKS_DB__", tasks_database_id)) if project_database_id else _NO_NOTION
-    return (_BASE.replace("__TODAY__", datetime.date.today().strftime("%B %d, %Y"))
-            .replace("__NOTION_STATUS__", notion))
+    return f"Today's date is {datetime.date.today().strftime('%B %d, %Y')}.\n\n{notion}"
 
 
-def _instruction_provider(project_db=None, tasks_db=None):
-    # InstructionProvider: rebuilt per request so "today" never goes stale on a long-lived
-    # Cloud Run container, and ADK does not try to treat the JSON braces as state keys.
-    def provide(_ctx: ReadonlyContext | None = None) -> str:
-        return get_system_instruction(project_db, tasks_db)
-    return provide
+def get_system_instruction(project_database_id=None, tasks_database_id=None) -> str:
+    """The full instruction as the model sees it (static text + per-request context)."""
+    return _BASE + "\n" + dynamic_context(project_database_id, tasks_database_id)
+
+
+def _context_callback(project_db=None, tasks_db=None):
+    # The agent's `instruction` stays plain, brace-free text: the A2A agent-card builder
+    # reads it as a string, and ADK treats {name} in it as a state placeholder. The date
+    # and Notion rules are appended on every model request instead, so "today" never goes
+    # stale on a long-running Cloud Run container.
+    def add_context(callback_context, llm_request) -> None:
+        llm_request.append_instructions([dynamic_context(project_db, tasks_db)])
+        return None
+    return add_context
 
 
 def notion_server_command() -> tuple[str, list[str]]:
@@ -131,7 +136,8 @@ def create_project_manager_agent():
             name="project_manager",
             model=model,
             generate_content_config=GENERATE_CONTENT_CONFIG,
-            instruction=_instruction_provider(),
+            instruction=_BASE,
+            before_model_callback=_context_callback(),
             description=DESCRIPTION,
         )
 
@@ -156,7 +162,8 @@ def create_project_manager_agent():
         name="project_manager",
         model=model,
         generate_content_config=GENERATE_CONTENT_CONFIG,
-        instruction=_instruction_provider(project_db, tasks_db),
+        instruction=_BASE,
+        before_model_callback=_context_callback(project_db, tasks_db),
         description=DESCRIPTION,
         tools=[notion_toolset],
         after_tool_callback=handle_notion_error,

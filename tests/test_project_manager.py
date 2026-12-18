@@ -82,8 +82,10 @@ def test_instruction_with_notion_keeps_json_braces():
     assert '{"database_id": "<id>"}' in text and "__" not in text
 
 
-def test_instruction_is_a_provider_function():
-    assert callable(pm.root_agent.instruction)
+def test_instruction_is_static_text_plus_per_request_context():
+    # Plain, brace-free text: the A2A agent-card builder reads it as a string.
+    assert isinstance(pm.root_agent.instruction, str) and "{" not in pm.root_agent.instruction
+    assert pm.root_agent.before_model_callback is not None
 
 
 def test_notion_server_command(monkeypatch):
