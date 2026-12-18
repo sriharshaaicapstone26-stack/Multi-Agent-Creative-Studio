@@ -68,7 +68,7 @@ Code lives at the repo root (moved from `workshop/starter/` in P0; upstream docs
 
 ## Submission gate
 
-- [~] Repo public; `agents/`, `deploy/`, Dockerfiles, `.env.example`, README, demo present (work is on `p8-deploy`: merge to `main` before submitting; demo link to add)
+- [x] Repo public; `agents/`, `deploy/`, Dockerfiles, `.env.example`, README, demo present (merged to `main`; demo: https://drive.google.com/file/d/1STxKcTAPn80pFZAO_bUJ4hsuBeyYicWW/view?usp=sharing)
 - [x] No `.env`, keys, tokens in history (`uvx pre-commit run --all-files` + gitleaks clean)
 - [x] Python 3.11/3.12 (pinned 3.12)
 
@@ -103,7 +103,7 @@ Lessons:
 ## P1-P6 status (code done, live checks pending)
 
 Branches are stacked; each contains the previous: `p0-foundations` -> `p1-strategist` -> `p2-copywriter`
--> `p3-designer` -> `p4-critic` -> `p5-project-manager` -> `p6-creative-director` -> `p7-hardening`. Work from `p7-hardening`. 136 offline tests pass (`uv run pytest -q`).
+-> `p3-designer` -> `p4-critic` -> `p5-project-manager` -> `p6-creative-director` -> `p7-hardening`. Work from `p7-hardening`. 142 offline tests pass (`uv run pytest -q`).
 
 | Phase | Agent | Offline | Live check (laptop, costs money) |
 |---|---|---|---|
