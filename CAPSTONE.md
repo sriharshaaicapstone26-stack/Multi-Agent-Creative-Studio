@@ -31,7 +31,7 @@ Code lives at the repo root (moved from `workshop/starter/` in P0; upstream docs
 
 - [x] All five specialists serve a valid agent card at `/.well-known/agent-card.json`
 - [x] No specialist logic in the orchestrator (only `RemoteA2aAgent` wrappers)
-- [ ] Each deployed card inspected with the A2A Inspector (screenshot)
+- [x] Each deployed card inspected with the A2A Inspector (screenshot) (docs/images/a2a-inspector-critic.png)
 
 ## 4. Image generation (15%) — `agents/designer/image_gen_tool.py`
 
@@ -68,7 +68,7 @@ Code lives at the repo root (moved from `workshop/starter/` in P0; upstream docs
 
 ## Submission gate
 
-- [~] Repo public; `agents/`, `deploy/`, Dockerfiles, `.env.example`, README, demo present (work is on `p8-deploy`: merge to `main` before submitting; demo link to add)
+- [x] Repo public; `agents/`, `deploy/`, Dockerfiles, `.env.example`, README, demo present (merged to `main`; demo linked in README)
 - [x] No `.env`, keys, tokens in history (`uvx pre-commit run --all-files` + gitleaks clean)
 - [x] Python 3.11/3.12 (pinned 3.12)
 
@@ -203,7 +203,7 @@ Known risks to watch in those runs:
   and designer; round 2: visuals only -> designer; cap reached -> NOT APPROVED, PM not called;
   get_image_links signed=True. Owner-aware revisions, cap and signing all verified in the cloud.
 - Done: deployed campaign with real images (18:57, 443 s): visuals 6/10 ("EQUA" logo) -> designer -> APPROVED after 1 round, PM planned, signed links. Recorded as the demo video.
-- Pending: optional A2A Inspector check; demo link in README.
+- Done: A2A Inspector check (all cards load); demo linked in README; Critic strong sample re-run.
 
 ## Findings from live runs (input to Phase 7)
 

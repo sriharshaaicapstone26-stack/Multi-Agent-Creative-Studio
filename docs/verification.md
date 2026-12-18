@@ -28,7 +28,7 @@ Status: **PASS** verified · **PARTIAL** verified in part (gap stated) · **PEND
 | Brand Strategist | `scripts/verify_strategist.py` | PASS: 4 sections in order; 5/5 search queries contain 2026; 4 sources |
 | Copywriter | `scripts/verify_copywriter.py` | PASS: 3 distinct tones; called `load_skill` and `load_skill_resource` (`references/caption-formulas.md`) |
 | Designer | `scripts/verify_designer.py` (placeholder) | PASS: 3/3 images in the bucket; 4:5 → 1080×1350, 1:1 → 1080×1080; URIs quoted exactly |
-| Critic | `scripts/verify_critic.py` | PASS for weak (1–2/10 NEEDS_REVISION) and invented claims (Apple Watch / Oura / 40% listed, NOT approved). Strong sample: first run 9/10 APPROVED; after the claims rule the old sample was correctly rejected for its own unsupported claims, so the sample was rewritten to brief-only facts (re-run pending) |
+| Critic | `scripts/verify_critic.py` | PASS for weak (1–2/10 NEEDS_REVISION) and invented claims (Apple Watch / Oura / 40% listed, NOT approved). Strong sample: first run 9/10 APPROVED; after the claims rule the old sample was correctly rejected for its own unsupported claims, so the sample was rewritten to brief-only facts (re-run 2026-12-18: strong 8/10 APPROVED, weak 1/10 NEEDS_REVISION, invented 4/10 NOT approved; all PASS) |
 | Project Manager | `scripts/verify_pm.py` | PASS: dated timeline, 10 tasks, text-only Notion status |
 
 ## Full campaigns
@@ -51,7 +51,7 @@ Status: **PASS** verified · **PARTIAL** verified in part (gap stated) · **PEND
 | `deploy/deploy_orchestrator.py --action deploy` | PASS: Agent Engine created with pinned requirements; signing grant applied |
 | Signed image links on Agent Engine | PASS: `signed=True` in the deployed run |
 | `deploy/teardown_gcp.sh --dry-run` | PASS: lists the resources, deletes nothing |
-| A2A Inspector | PENDING: screenshot of a deployed card |
+| A2A Inspector | PASS: all 5 deployed cards load in the A2A Inspector; screenshot: [critic card](images/a2a-inspector-critic.png) |
 | Notion MCP, live | PENDING (optional): branch and error handler covered offline; no live Notion run |
 
 ## Bugs that verification found (and the fix)
